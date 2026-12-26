@@ -171,7 +171,7 @@
             expMl: map.expMl >= 0 ? toNum(r[map.expMl]) : 0,
             actMl: map.actMl >= 0 ? toNum(r[map.actMl]) : 0,
             expInj: map.expInj >= 0 ? toNum(r[map.expInj]) : 0,
-            actInj: map.actInj >= 0 ? toNum(r[actInjIdx]) : 0
+            actInj: map.actInj >= 0 ? toNum(r[map.actInj]) : 0
           };
         });
     }
@@ -208,6 +208,7 @@
       const rows = await fetchPineCsv();
       const sites = parsePineRows(rows, targetDate);
 
+      // 1. 오늘의 작업
       const today = sites.filter(s => s.isoDate === targetDate);
       document.getElementById("todayList").innerHTML = today.length
         ? today.map(s => `
@@ -218,6 +219,7 @@
           `).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
 
+      // 2. 전체 작업 현황
       const expTrees = sites.reduce((a, b) => a + b.expTrees, 0);
       const actTrees = sites.reduce((a, b) => a + b.actTrees, 0);
       const doneCount = sites.filter(s => s.actTrees > 0).length;
@@ -229,30 +231,41 @@
         `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.expTrees.toLocaleString()}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
       ).join("");
 
+      // 3. 사용 / 필요 약제량
       const expMl = sites.reduce((a, b) => a + b.expMl, 0);
       const usedMl = sites.reduce((a, b) => a + b.actMl, 0);
       const needMl = Math.max(0, expMl - usedMl);
       renderKpis(document.getElementById("chemKpis"), [
         ["사용 약제량", `${usedMl.toLocaleString()} mL`],
-        ["필요 잔여량", `${needMl.toLocaleString()} mL`]
+        ["필요 약제량", `${needMl.toLocaleString()} mL`]
       ]);
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
+      // 4. 사용 / 필요 주입통 (현재까지 사용한 양 / 앞으로 작업에 필요한 양)
       const { unitPrice, fallbackExpectedTotal, fallbackUsed } = CONFIG.INJECTOR;
-      const usedInj = sites.some(s => s.actInj > 0)
+      const hasSheetActInj = sites.some(s => s.actInj > 0);
+      const usedInj = hasSheetActInj
         ? sites.reduce((a, b) => a + b.actInj, 0)
         : fallbackUsed;
-      const expInj = sites.some(s => s.expInj > 0)
+
+      const remainingFromRows = sites
+        .filter(s => s.actTrees === 0 && s.actInj === 0)
+        .reduce((a, b) => a + b.expInj, 0);
+
+      const totalExpInj = sites.some(s => s.expInj > 0)
         ? Math.max(fallbackExpectedTotal, sites.reduce((a, b) => a + b.expInj, 0))
         : fallbackExpectedTotal;
-      const remainingInj = Math.max(0, expInj - usedInj);
+
+      const neededInj = remainingFromRows > 0
+        ? remainingFromRows
+        : Math.max(0, totalExpInj - usedInj);
 
       renderKpis(document.getElementById("injKpis"), [
         ["사용 주입통", `${usedInj.toLocaleString()}개`],
-        ["필요 주입통", `${remainingInj.toLocaleString()}개`]
+        ["필요 주입통", `${neededInj.toLocaleString()}개`]
       ]);
       document.getElementById("injNote").textContent =
-        `전체 예상 ${expInj.toLocaleString()}개 기준 · 잔여 금액 ${(remainingInj * unitPrice).toLocaleString()}원 (${unitPrice}원/개)`;
+        `향후 작업 예상 금액 ${(neededInj * unitPrice).toLocaleString()}원 (${unitPrice}원/개 기준)`;
     }
 
     document.getElementById("refreshBtn").addEventListener("click", render);
