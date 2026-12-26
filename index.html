@@ -242,12 +242,16 @@
 
       if (removalMode) {
         const totalRemovalTrees = sites.reduce((a, b) => a + getRemovalTrees(b), 0);
+        const doneRemovalTrees = sites
+          .filter(isDoneFn)
+          .reduce((a, b) => a + getRemovalTrees(b), 0);
+
         return `
           <section class="card">
             <h2>${title}</h2>
             ${renderKpis([
               ["작업장(완료/전체)", `${doneCount} / ${sites.length}`],
-              ["작업주수", `${totalRemovalTrees.toLocaleString()}주`]
+              ["작업주수(완료/전체)", `${doneRemovalTrees.toLocaleString()} / ${totalRemovalTrees.toLocaleString()}`]
             ])}
             <div style="max-height:260px;overflow:auto;">
               <table>
