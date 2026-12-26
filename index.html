@@ -79,6 +79,13 @@
     const normHeader = (v) => String(v ?? "").replace(/\s+/g, "").trim();
     const getRemovalTrees = (s) => (s.actTrees > 0 ? s.actTrees : s.expTrees);
 
+    const normalizeSiteKey = (name) =>
+      String(name ?? "")
+        .replace(/\[[^\]]*\]/g, "")
+        .replace(/\s+/g, "")
+        .trim()
+        .toLowerCase();
+
     function toBool(v) {
       const s = String(v ?? "").trim().toLowerCase();
       return s === "true" || s === "o" || s === "예" || s === "1";
@@ -187,6 +194,7 @@
           const schedule = String(r[map.schedule] ?? "").trim();
           const removeSchedule = String(r[map.removeSchedule] ?? "").trim();
           const removalDone = map.removalDoneCol >= 0 ? toBool(r[map.removalDoneCol]) : false;
+          const flagBool = toBool(r[map.flagCol]);
           return {
             sourceTag,
             site,
@@ -195,7 +203,8 @@
             removeSchedule,
             removeIsoDate: parseMonthDay(removeSchedule, targetDate),
             removalDone,
-            flagText: toBoolText(r[map.flagCol]),
+            flagBool,
+            flagText: flagBool ? "true" : "false",
             expTrees: toNum(r[map.expTrees]),
             actTrees: toNum(r[map.actTrees]),
             expMl: toNum(r[map.expMl]),
@@ -245,7 +254,6 @@
         const doneRemovalTrees = sites
           .filter(isDoneFn)
           .reduce((a, b) => a + getRemovalTrees(b), 0);
-
         return `
           <section class="card">
             <h2>${title}</h2>
@@ -318,6 +326,32 @@
         const nutriSites = parseModuleRows(nutriRows, targetDate, MODULES.nutri, "영양제", "nutri");
         const allRemoval = [...pineSites, ...nutriSites].filter(s => s.removeSchedule);
 
+        const pineBySite = new Map();
+        pineSites.forEach((s) => {
+          const key = normalizeSiteKey(s.site);
+          if (!key) return;
+          const prev = pineBySite.get(key);
+          if (!prev) {
+            pineBySite.set(key, s);
+          } else {
+            pineBySite.set(key, {
+              ...prev,
+              actInj: prev.actInj + s.actInj,
+              expInj: prev.expInj + s.expInj
+            });
+          }
+        });
+
+        const getRemovalInjQty = (s) => {
+          if (s.sourceTag === "영양제" && s.flagBool) {
+            const matchedPine = pineBySite.get(normalizeSiteKey(s.site));
+            if (matchedPine) {
+              return matchedPine.actInj > 0 ? matchedPine.actInj : matchedPine.expInj;
+            }
+          }
+          return s.actInj > 0 ? s.actInj : s.expInj;
+        };
+
         const compareRemovalAsc = (a, b) => {
           if (a.removeIsoDate && b.removeIsoDate) {
             const byDate = a.removeIsoDate.localeCompare(b.removeIsoDate);
@@ -339,7 +373,7 @@
               const siteHtml = s.mapUrl
                 ? `<a class="site-link" href="${s.mapUrl}" target="_blank" rel="noopener noreferrer">${s.site}</a>`
                 : `<strong>${s.site}</strong>`;
-              const injQty = s.actInj > 0 ? s.actInj : s.expInj;
+              const injQty = getRemovalInjQty(s);
               return `
                 <div class="item">
                   ${siteHtml}
@@ -356,10 +390,10 @@
 
         const removedInj = allRemoval
           .filter(s => s.removalDone)
-          .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
+          .reduce((a, b) => a + getRemovalInjQty(b), 0);
         const plannedInj = allRemoval
           .filter(s => !s.removalDone)
-          .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
+          .reduce((a, b) => a + getRemovalInjQty(b), 0);
         const totalInj = removedInj + plannedInj;
 
         const workRowsForRemoval = [...allRemoval]
