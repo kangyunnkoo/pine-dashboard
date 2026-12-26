@@ -3,17 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>나무주사 운영 대시보드 (2027)</title>
+  <title>2027 소나무재선충병 예방 나무주사</title>
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --border:#334155; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:16px; }
     header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin-bottom:16px; }
     .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-    .tabs { display:flex; gap:6px; }
-    .tab { background:var(--card); color:var(--muted); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:14px; cursor:pointer; }
-    .tab.active { color:var(--text); border-color:var(--accent); background:#0f172a; font-weight:600; }
-    input, button { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:14px; }
+    input, select, button { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:14px; }
     button { cursor:pointer; border-color:var(--accent); }
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
@@ -34,14 +31,14 @@
 <body>
   <header>
     <div>
-      <h1 id="pageTitle" style="margin:0;font-size:20px;">2027 재선충병 예방 나무주사</h1>
+      <h1 id="pageTitle" style="margin:0;font-size:20px;">2027 소나무재선충병 예방 나무주사</h1>
       <div class="status" id="syncStatus" hidden>기준일 2026-12-26</div>
     </div>
     <div class="controls">
-      <div class="tabs" role="tablist">
-        <button class="tab active" type="button" data-mod="pine">2027(재선충)</button>
-        <button class="tab" type="button" data-mod="nutri">2027(영양제)</button>
-      </div>
+      <select id="modSelect" aria-label="작업 구분 선택">
+        <option value="pine">2027(재선충)</option>
+        <option value="nutri">2027(영양제)</option>
+      </select>
       <input type="date" id="targetDate" value="2026-12-26" />
       <button id="refreshBtn" type="button">새로고침</button>
     </div>
@@ -83,15 +80,13 @@
         title: "2027 소나무재선충병 예방 나무주사",
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv", // 2027(재선충) CSV 게시 URL
         cacheKey: "dash_cache_pine_2027_v1",
-        unitPrice: 380,
         flagLabel: "영양제"
       },
       nutri: {
         title: "2027 소나무 영양제 나무주사",
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1325738844&single=true&output=csv", // 2027(영양제) CSV 게시 URL
         cacheKey: "dash_cache_nutri_2027_v1",
-        unitPrice: 380,
-        flagLabel: "동시작업"
+        flagLabel: "재선충작업"
       }
     };
 
@@ -157,7 +152,7 @@
         contract: findCol(l => l.includes("계약사항"), 0),
         schedule: findCol(l => l === "일정" || l.includes("일정"), 1),
         removeBottle: findCol(l => l.includes("주입통제거") || l.includes("주입병제거"), 2),
-        flagCol: findCol(l => l.includes("영양제작업") || l.includes("동시작제") || l.includes("재선충"), 3),
+        flagCol: findCol(l => l.includes("영양제작업") || l.includes("재선충작업") || l.includes("동시작제"), 3),
         expTrees: findCol(l => l.includes("예상(주)"), 4),
         actTrees: findCol(l => l.includes("실제(주)"), 5),
         expMl: findCol(l => l.includes("예상(mL)") || l.includes("약제(mL) 예상"), 6),
@@ -270,6 +265,7 @@
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
       // 4. 사용 / 필요 주입통
+      const expInj = sites.reduce((a, b) => a + b.expInj, 0);
       const usedInj = sites.reduce((a, b) => a + b.actInj, 0);
       const neededInj = sites
         .filter(s => s.actTrees === 0 && s.actInj === 0)
@@ -278,16 +274,12 @@
         ["사용 주입통", `${usedInj.toLocaleString()}개`],
         ["필요 주입통", `${neededInj.toLocaleString()}개`]
       ]);
-      document.getElementById("injNote").textContent =
-        `향후 작업 예상 금액 ${(neededInj * mod.unitPrice).toLocaleString()}원 (${mod.unitPrice}원/개 기준)`;
+      document.getElementById("injNote").textContent = `예상 합계 ${expInj.toLocaleString()}개 기준`;
     }
 
-    document.querySelectorAll(".tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        currentMod = btn.dataset.mod;
-        document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
-        render();
-      });
+    document.getElementById("modSelect").addEventListener("change", (e) => {
+      currentMod = e.target.value;
+      render();
     });
     document.getElementById("refreshBtn").addEventListener("click", render);
     document.getElementById("targetDate").addEventListener("change", render);
