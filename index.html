@@ -34,7 +34,6 @@
   <header>
     <div>
       <h1 id="pageTitle" style="margin:0;font-size:20px;">2027나무주사(DASHBOARD)</h1>
-      <div class="status" id="syncStatus">기준일 2026-12-26</div>
     </div>
     <div class="controls">
       <select id="modSelect" aria-label="작업 구분 선택">
@@ -51,6 +50,7 @@
 
   <script>
     const DASHBOARD_TITLE = "2027나무주사(DASHBOARD)";
+    let syncStatusText = "기준일 2026-12-26";
 
     const MODULES = {
       pine: {
@@ -58,16 +58,14 @@
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv", // 2027(재선충) CSV 게시 URL
         cacheKey: "dash_cache_pine_2027_v1",
         flagLabel: "영양제",
-        mapCol: 20,        // U열: 수목위치도
-        removalDoneCol: 21 // V열: 주입통제거여부
+        fallbackCols: { mapCol: 20, removalDoneCol: 21 } // U열, V열 폴백
       },
       nutri: {
         title: DASHBOARD_TITLE,
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1325738844&single=true&output=csv", // 2027(영양제) CSV 게시 URL
         cacheKey: "dash_cache_nutri_2027_v1",
         flagLabel: "재선충작업",
-        mapCol: 19,        // T열: 수목위치도
-        removalDoneCol: 20 // U열: 주입통제거여부
+        fallbackCols: { mapCol: 19, removalDoneCol: 20 } // T열, U열 폴백
       },
       removal: {
         title: DASHBOARD_TITLE,
@@ -78,6 +76,7 @@
     let currentMod = "pine";
 
     const toNum = (v) => Number(String(v ?? "").replace(/[^\d.-]/g, "")) || 0;
+    const normHeader = (v) => String(v ?? "").replace(/\s+/g, "").trim();
 
     function toBool(v) {
       const s = String(v ?? "").trim().toLowerCase();
@@ -126,39 +125,54 @@
       return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
 
-    function buildColumnMap(rows) {
-      const headerIdx = rows.findIndex(r => r.some(c => String(c).includes("계약사항")));
+    function buildColumnMap(rows, modId, fallbackCols = {}) {
+      const headerIdx = rows.findIndex(r => r.some(c => normHeader(c).includes("계약사항")));
       const top = headerIdx > 0 ? rows[headerIdx - 1] : [];
       const mid = headerIdx >= 0 ? rows[headerIdx] : [];
       const sub = headerIdx >= 0 ? (rows[headerIdx + 1] || []) : [];
       const len = Math.max(top.length, mid.length, sub.length, 22);
+
       const labels = Array.from({ length: len }, (_, i) =>
-        [top[i], mid[i], sub[i]].map(v => String(v ?? "").trim()).filter(Boolean).join(" ")
+        [top[i], mid[i], sub[i]].map(normHeader).filter(Boolean).join("|")
       );
 
-      const findCol = (pred, fallback) => {
+      const missing = [];
+      const findCol = (key, pred, fb) => {
         const idx = labels.findIndex(pred);
-        return idx >= 0 ? idx : fallback;
+        if (idx >= 0) return idx;
+        if (typeof fb === "number" && fb >= 0) {
+          missing.push(`${key}(fallback=${fb})`);
+          return fb;
+        }
+        missing.push(`${key}(missing)`);
+        return -1;
       };
 
-      return {
+      const map = {
         dataStart: headerIdx >= 0 ? headerIdx + 2 : 5,
-        contract: findCol(l => l.includes("계약사항"), 0),
-        schedule: findCol(l => l === "일정" || l.includes("일정"), 1),
-        removeSchedule: findCol(l => l.includes("주입통제거") && !l.includes("여부"), 2),
-        flagCol: findCol(l => l.includes("영양제작업") || l.includes("재선충작업") || l.includes("동시작제"), 3),
-        expTrees: findCol(l => l.includes("예상(주)"), 4),
-        actTrees: findCol(l => l.includes("실제(주)"), 5),
-        expMl: findCol(l => l.includes("예상(mL)") || l.includes("약제(mL) 예상"), 6),
-        actMl: findCol(l => l.includes("실제(mL)") || l.includes("약제(mL) 실제"), 7),
-        expInj: findCol(l => l.includes("주입통(개) 예상") || (l.includes("주입통") && l.includes("예상")), 9),
-        actInj: findCol(l => l.includes("주입통(개) 실제") || (l.includes("주입통") && l.includes("실제")), 10)
+        contract: findCol("contract", l => l.includes("계약사항"), 0),
+        schedule: findCol("schedule", l => l === "일정" || l.includes("일정"), 1),
+        removeSchedule: findCol("removeSchedule", l => l.includes("주입통제거") && !l.includes("여부"), 2),
+        flagCol: findCol("flagCol", l => l.includes("영양제작업") || l.includes("재선충작업") || l.includes("동시작제"), 3),
+        expTrees: findCol("expTrees", l => l.includes("예상(주)"), 4),
+        actTrees: findCol("actTrees", l => l.includes("실제(주)"), 5),
+        expMl: findCol("expMl", l => l.includes("예상(mL)") || l.includes("약제(mL)예상"), 6),
+        actMl: findCol("actMl", l => l.includes("실제(mL)") || l.includes("약제(mL)실제"), 7),
+        expInj: findCol("expInj", l => l.includes("주입통(개)예상") || (l.includes("주입통") && l.includes("예상")), 9),
+        actInj: findCol("actInj", l => l.includes("주입통(개)실제") || (l.includes("주입통") && l.includes("실제")), 10),
+        mapCol: findCol("mapCol", l => l.includes("수목위치도"), fallbackCols.mapCol),
+        removalDoneCol: findCol("removalDoneCol", l => l.includes("주입통제거여부"), fallbackCols.removalDoneCol)
       };
+
+      if (missing.length) {
+        console.warn(`[${modId}] 헤더 매칭 폴백/누락:`, missing.join(", "));
+      }
+      return map;
     }
 
-    function parseModuleRows(rows, targetDate, mod, sourceTag) {
+    function parseModuleRows(rows, targetDate, mod, sourceTag, modId) {
       if (!rows.length) return [];
-      const map = buildColumnMap(rows);
+      const map = buildColumnMap(rows, modId, mod.fallbackCols);
 
       return rows
         .slice(map.dataStart)
@@ -171,7 +185,7 @@
           const site = rawContract.split("[")[0].trim();
           const schedule = String(r[map.schedule] ?? "").trim();
           const removeSchedule = String(r[map.removeSchedule] ?? "").trim();
-          const removalDone = mod.removalDoneCol !== undefined ? toBool(r[mod.removalDoneCol]) : false;
+          const removalDone = map.removalDoneCol >= 0 ? toBool(r[map.removalDoneCol]) : false;
           return {
             sourceTag,
             site,
@@ -187,7 +201,7 @@
             actMl: toNum(r[map.actMl]),
             expInj: toNum(r[map.expInj]),
             actInj: toNum(r[map.actInj]),
-            mapUrl: normalizeUrl(r[mod.mapCol])
+            mapUrl: map.mapCol >= 0 ? normalizeUrl(r[map.mapCol]) : ""
           };
         });
     }
@@ -263,15 +277,15 @@
 
       document.title = DASHBOARD_TITLE;
       document.getElementById("pageTitle").textContent = DASHBOARD_TITLE;
-      document.getElementById("syncStatus").textContent = `기준일 ${targetDate}`;
+      syncStatusText = `기준일 ${targetDate}`;
 
       if (currentMod === "removal") {
         const [pineRows, nutriRows] = await Promise.all([
           fetchModuleCsv(MODULES.pine),
           fetchModuleCsv(MODULES.nutri)
         ]);
-        const pineSites = parseModuleRows(pineRows, targetDate, MODULES.pine, "재선충");
-        const nutriSites = parseModuleRows(nutriRows, targetDate, MODULES.nutri, "영양제");
+        const pineSites = parseModuleRows(pineRows, targetDate, MODULES.pine, "재선충", "pine");
+        const nutriSites = parseModuleRows(nutriRows, targetDate, MODULES.nutri, "영양제", "nutri");
         const allRemoval = [...pineSites, ...nutriSites].filter(s => s.removeSchedule);
 
         const todayRemoval = allRemoval.filter(s => s.removeIsoDate === targetDate);
@@ -331,7 +345,7 @@
       }
 
       const rows = await fetchModuleCsv(mod);
-      const sites = parseModuleRows(rows, targetDate, mod, currentMod === "pine" ? "재선충" : "영양제");
+      const sites = parseModuleRows(rows, targetDate, mod, currentMod === "pine" ? "재선충" : "영양제", currentMod);
 
       const today = sites.filter(s => s.isoDate === targetDate);
       const todayHtml = today.length
