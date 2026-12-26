@@ -23,7 +23,9 @@
     th, td { border-bottom:1px solid var(--border); padding:7px 6px; text-align:left; }
     .num { text-align:right; }
     .status { font-size:12px; color:var(--muted); }
-    .item { padding:8px 0; border-bottom:1px solid var(--border); }
+    .item { padding:10px 0; border-bottom:1px solid var(--border); }
+    .meta-list { margin:6px 0 0; padding:0; list-style:none; font-size:13px; color:var(--text); line-height:1.55; }
+    .meta-list span { color:var(--muted); margin-right:6px; }
   </style>
 </head>
 <body>
@@ -78,6 +80,13 @@
     };
 
     const toNum = (v) => Number(String(v ?? "").replace(/[^\d.-]/g, "")) || 0;
+
+    function toBoolText(v) {
+      const s = String(v ?? "").trim().toLowerCase();
+      if (s === "true" || s === "o" || s === "예" || s === "1") return "true";
+      if (s === "false" || s === "x" || s === "아니오" || s === "0" || s === "") return "false";
+      return s;
+    }
 
     function parseCSV(text) {
       const rows = [];
@@ -159,7 +168,7 @@
             schedule,
             isoDate: parseMonthDay(schedule, targetDate),
             removeBottle: String(r[map.removeBottle] ?? "").trim() || "-",
-            nutriWork: String(r[map.nutriWork] ?? "").trim() || "-",
+            nutriWork: toBoolText(r[map.nutriWork]),
             expTrees: toNum(r[map.expTrees]),
             actTrees: toNum(r[map.actTrees]),
             expMl: toNum(r[map.expMl]),
@@ -202,13 +211,18 @@
       const rows = await fetchPineCsv();
       const sites = parsePineRows(rows, targetDate);
 
-      // 1. 오늘의 작업
+      // 1. 오늘의 작업 (작업장 -> 작업주수(예상) -> 영양제 true/false -> 주입통(예상) -> 약제(예상))
       const today = sites.filter(s => s.isoDate === targetDate);
       document.getElementById("todayList").innerHTML = today.length
         ? today.map(s => `
             <div class="item">
               <strong>${s.site}</strong>
-              <div class="status">일정 ${s.schedule} · 주입통제거 ${s.removeBottle} · 영양제 ${s.nutriWork} · 예상 ${s.expMl.toLocaleString()}mL</div>
+              <ul class="meta-list">
+                <li><span>작업주수</span>${s.expTrees.toLocaleString()}주</li>
+                <li><span>영양제</span>${s.nutriWork}</li>
+                <li><span>주입통</span>${s.expInj.toLocaleString()}개</li>
+                <li><span>약제</span>${s.expMl.toLocaleString()}mL</li>
+              </ul>
             </div>
           `).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
@@ -235,7 +249,7 @@
       ]);
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
-      // 4. 사용 / 필요 주입통 (현재까지 사용한 양 / 앞으로 작업에 필요한 양)
+      // 4. 사용 / 필요 주입통
       const usedInj = sites.reduce((a, b) => a + b.actInj, 0);
       const neededInj = sites
         .filter(s => s.actTrees === 0 && s.actInj === 0)
