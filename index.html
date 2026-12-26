@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>2027나무주사(DASHBOARD)</title>
+  <title>2027 소나무재선충병 예방 나무주사</title>
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --border:#334155; }
     * { box-sizing: border-box; }
@@ -24,6 +24,8 @@
     .num { text-align:right; }
     .status { font-size:12px; color:var(--muted); }
     .item { padding:10px 0; border-bottom:1px solid var(--border); }
+    .site-link { color:var(--text); text-decoration:none; border-bottom:1px solid var(--accent); font-weight:700; }
+    .site-link:hover { color:var(--accent); }
     .meta-line { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px 10px; font-size:13px; color:var(--text); line-height:1.5; }
     .meta-line span { color:var(--muted); }
   </style>
@@ -80,13 +82,15 @@
         title: "2027 소나무재선충병 예방 나무주사",
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv", // 2027(재선충) CSV 게시 URL
         cacheKey: "dash_cache_pine_2027_v1",
-        flagLabel: "영양제"
+        flagLabel: "영양제",
+        mapCol: 20 // U열
       },
       nutri: {
         title: "2027 소나무 영양제 나무주사",
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1325738844&single=true&output=csv", // 2027(영양제) CSV 게시 URL
         cacheKey: "dash_cache_nutri_2027_v1",
-        flagLabel: "재선충작업"
+        flagLabel: "재선충작업",
+        mapCol: 19 // T열
       }
     };
 
@@ -99,6 +103,13 @@
       if (s === "true" || s === "o" || s === "예" || s === "1") return "true";
       if (s === "false" || s === "x" || s === "아니오" || s === "0" || s === "") return "false";
       return s;
+    }
+
+    function normalizeUrl(val) {
+      const s = String(val ?? "").trim();
+      if (!s || s.toLowerCase() === "null") return "";
+      const match = s.match(/https?:\/\/[^\s,"')]+/i);
+      return match ? match[0] : "";
     }
 
     function parseCSV(text) {
@@ -137,7 +148,7 @@
       const top = headerIdx > 0 ? rows[headerIdx - 1] : [];
       const mid = headerIdx >= 0 ? rows[headerIdx] : [];
       const sub = headerIdx >= 0 ? (rows[headerIdx + 1] || []) : [];
-      const len = Math.max(top.length, mid.length, sub.length, 11);
+      const len = Math.max(top.length, mid.length, sub.length, 21);
       const labels = Array.from({ length: len }, (_, i) =>
         [top[i], mid[i], sub[i]].map(v => String(v ?? "").trim()).filter(Boolean).join(" ")
       );
@@ -162,7 +173,7 @@
       };
     }
 
-    function parseModuleRows(rows, targetDate) {
+    function parseModuleRows(rows, targetDate, mod) {
       if (!rows.length) return [];
       const map = buildColumnMap(rows);
 
@@ -186,7 +197,8 @@
             expMl: toNum(r[map.expMl]),
             actMl: toNum(r[map.actMl]),
             expInj: toNum(r[map.expInj]),
-            actInj: toNum(r[map.actInj])
+            actInj: toNum(r[map.actInj]),
+            mapUrl: normalizeUrl(r[mod.mapCol])
           };
         });
     }
@@ -224,22 +236,27 @@
       document.getElementById("syncStatus").textContent = `기준일 ${targetDate}`;
 
       const rows = await fetchModuleCsv(mod);
-      const sites = parseModuleRows(rows, targetDate);
+      const sites = parseModuleRows(rows, targetDate, mod);
 
       // 1. 오늘의 작업
       const today = sites.filter(s => s.isoDate === targetDate);
       document.getElementById("todayList").innerHTML = today.length
-        ? today.map(s => `
-            <div class="item">
-              <strong>${s.site}</strong>
-              <div class="meta-line">
-                <div><span>작업주수</span> ${s.expTrees.toLocaleString()}주</div>
-                <div><span>${mod.flagLabel}</span> ${s.flagText}</div>
-                <div><span>주입통</span> ${s.expInj.toLocaleString()}개</div>
-                <div><span>약제</span> ${s.expMl.toLocaleString()}mL</div>
+        ? today.map(s => {
+            const siteHtml = s.mapUrl
+              ? `<a class="site-link" href="${s.mapUrl}" target="_blank" rel="noopener noreferrer">${s.site}</a>`
+              : `<strong>${s.site}</strong>`;
+            return `
+              <div class="item">
+                ${siteHtml}
+                <div class="meta-line">
+                  <div><span>작업주수</span> ${s.expTrees.toLocaleString()}주</div>
+                  <div><span>${mod.flagLabel}</span> ${s.flagText}</div>
+                  <div><span>주입통</span> ${s.expInj.toLocaleString()}개</div>
+                  <div><span>약제</span> ${s.expMl.toLocaleString()}mL</div>
+                </div>
               </div>
-            </div>
-          `).join("")
+            `;
+          }).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
 
       // 2. 전체 작업 현황
