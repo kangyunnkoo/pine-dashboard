@@ -24,9 +24,15 @@
     .num { text-align:right; }
     .status { font-size:12px; color:var(--muted); }
     .item { padding:10px 0; border-bottom:1px solid var(--border); }
-    .meta-list { margin:6px 0 0; padding:0; list-style:none; font-size:13px; color:var(--text); line-height:1.55; }
-    .meta-list span { color:var(--muted); margin-right:6px; }
-  </style>
+    .meta-line {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .meta-line span { color: var(--muted);  </style>
 </head>
 <body>
   <header>
@@ -211,22 +217,22 @@
       const rows = await fetchPineCsv();
       const sites = parsePineRows(rows, targetDate);
 
-      // 1. 오늘의 작업 (작업장 -> 작업주수(예상) -> 영양제 true/false -> 주입통(예상) -> 약제(예상))
+      // 1. 오늘의 작업 (작업주수·영양제·주입통·약제 한 줄 표시)
       const today = sites.filter(s => s.isoDate === targetDate);
       document.getElementById("todayList").innerHTML = today.length
         ? today.map(s => `
             <div class="item">
               <strong>${s.site}</strong>
-              <ul class="meta-list">
-                <li><span>작업주수</span>${s.expTrees.toLocaleString()}주</li>
-                <li><span>영양제</span>${s.nutriWork}</li>
-                <li><span>주입통</span>${s.expInj.toLocaleString()}개</li>
-                <li><span>약제</span>${s.expMl.toLocaleString()}mL</li>
-              </ul>
+              <div class="meta-line">
+                <span>작업주수</span> ${s.expTrees.toLocaleString()}주 ·
+                <span>영양제</span> ${s.nutriWork} ·
+                <span>주입통</span> ${s.expInj.toLocaleString()}개 ·
+                <span>약제</span> ${s.expMl.toLocaleString()}mL
+              </div>
             </div>
           `).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
-
+      
       // 2. 전체 작업 현황
       const expTrees = sites.reduce((a, b) => a + b.expTrees, 0);
       const actTrees = sites.reduce((a, b) => a + b.actTrees, 0);
