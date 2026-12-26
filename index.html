@@ -34,47 +34,20 @@
   <header>
     <div>
       <h1 id="pageTitle" style="margin:0;font-size:20px;">2027 소나무재선충병 예방 나무주사</h1>
-      <div class="status" id="syncStatus" hidden>기준일 2026-12-26</div>
+      <div class="status" id="syncStatus">기준일 2026-12-26</div>
     </div>
     <div class="controls">
       <select id="modSelect" aria-label="작업 구분 선택">
         <option value="pine">2027(재선충)</option>
         <option value="nutri">2027(영양제)</option>
+        <option value="removal">2027(주입통제거)</option>
       </select>
       <input type="date" id="targetDate" value="2026-12-26" />
       <button id="refreshBtn" type="button">새로고침</button>
     </div>
   </header>
 
-  <main class="grid">
-    <section class="card">
-      <h2>1. 오늘의 작업</h2>
-      <div id="todayList"></div>
-    </section>
-
-    <section class="card">
-      <h2>2. 전체 작업 현황</h2>
-      <div class="kpis" id="workKpis"></div>
-      <div style="max-height:260px;overflow:auto;">
-        <table>
-          <thead><tr><th>현장</th><th>일정</th><th class="num">예상주</th><th class="num">실제주</th></tr></thead>
-          <tbody id="workRows"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>3. 사용 / 필요 약제량</h2>
-      <div class="kpis" id="chemKpis"></div>
-      <div class="status" id="chemNote"></div>
-    </section>
-
-    <section class="card">
-      <h2>4. 사용 / 필요 주입통</h2>
-      <div class="kpis" id="injKpis"></div>
-      <div class="status" id="injNote"></div>
-    </section>
-  </main>
+  <main class="grid" id="dashboardGrid"></main>
 
   <script>
     const MODULES = {
@@ -91,6 +64,10 @@
         cacheKey: "dash_cache_nutri_2027_v1",
         flagLabel: "재선충작업",
         mapCol: 19 // T열
+      },
+      removal: {
+        title: "2027 소나무 주입통제거",
+        flagLabel: "구분"
       }
     };
 
@@ -162,7 +139,7 @@
         dataStart: headerIdx >= 0 ? headerIdx + 2 : 5,
         contract: findCol(l => l.includes("계약사항"), 0),
         schedule: findCol(l => l === "일정" || l.includes("일정"), 1),
-        removeBottle: findCol(l => l.includes("주입통제거") || l.includes("주입병제거"), 2),
+        removeSchedule: findCol(l => l.includes("주입통제거") || l.includes("주입병제거"), 2),
         flagCol: findCol(l => l.includes("영양제작업") || l.includes("재선충작업") || l.includes("동시작제"), 3),
         expTrees: findCol(l => l.includes("예상(주)"), 4),
         actTrees: findCol(l => l.includes("실제(주)"), 5),
@@ -173,7 +150,7 @@
       };
     }
 
-    function parseModuleRows(rows, targetDate, mod) {
+    function parseModuleRows(rows, targetDate, mod, sourceTag) {
       if (!rows.length) return [];
       const map = buildColumnMap(rows);
 
@@ -187,10 +164,14 @@
           const rawContract = String(r[map.contract] ?? "").trim();
           const site = rawContract.split("[")[0].trim();
           const schedule = String(r[map.schedule] ?? "").trim();
+          const removeSchedule = String(r[map.removeSchedule] ?? "").trim();
           return {
+            sourceTag,
             site,
             schedule,
             isoDate: parseMonthDay(schedule, targetDate),
+            removeSchedule,
+            removeIsoDate: parseMonthDay(removeSchedule, targetDate),
             flagText: toBoolText(r[map.flagCol]),
             expTrees: toNum(r[map.expTrees]),
             actTrees: toNum(r[map.actTrees]),
@@ -221,26 +202,110 @@
       }
     }
 
-    function renderKpis(el, pairs) {
-      el.innerHTML = pairs.map(([label, val]) =>
+    function renderKpis(pairs) {
+      return `<div class="kpis">${pairs.map(([label, val]) =>
         `<div class="kpi"><div class="label">${label}</div><div class="val">${val}</div></div>`
-      ).join("");
+      ).join("")}</div>`;
+    }
+
+    function renderWorkSection(sites, title = "2. 전체 작업 현황") {
+      const expTrees = sites.reduce((a, b) => a + b.expTrees, 0);
+      const actTrees = sites.reduce((a, b) => a + b.actTrees, 0);
+      const doneCount = sites.filter(s => s.actTrees > 0).length;
+      return `
+        <section class="card">
+          <h2>${title}</h2>
+          ${renderKpis([
+            ["작업장(실적/전체)", `${doneCount} / ${sites.length}`],
+            ["작업주수(실제/예상)", `${actTrees.toLocaleString()} / ${expTrees.toLocaleString()}`]
+          ])}
+          <div style="max-height:260px;overflow:auto;">
+            <table>
+              <thead><tr><th>현장</th><th>일정</th><th class="num">예상주</th><th class="num">실제주</th></tr></thead>
+              <tbody>${sites.map(s =>
+                `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.expTrees.toLocaleString()}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
+              ).join("")}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
     }
 
     async function render() {
       const mod = MODULES[currentMod];
       const targetDate = document.getElementById("targetDate").value;
+      const grid = document.getElementById("dashboardGrid");
 
       document.title = mod.title;
       document.getElementById("pageTitle").textContent = mod.title;
       document.getElementById("syncStatus").textContent = `기준일 ${targetDate}`;
 
-      const rows = await fetchModuleCsv(mod);
-      const sites = parseModuleRows(rows, targetDate, mod);
+      if (currentMod === "removal") {
+        const [pineRows, nutriRows] = await Promise.all([
+          fetchModuleCsv(MODULES.pine),
+          fetchModuleCsv(MODULES.nutri)
+        ]);
+        const pineSites = parseModuleRows(pineRows, targetDate, MODULES.pine, "재선충");
+        const nutriSites = parseModuleRows(nutriRows, targetDate, MODULES.nutri, "영양제");
+        const allRemoval = [...pineSites, ...nutriSites].filter(s => s.removeSchedule);
 
-      // 1. 오늘의 작업
+        const todayRemoval = allRemoval.filter(s => s.removeIsoDate === targetDate);
+        const todayHtml = todayRemoval.length
+          ? todayRemoval.map(s => {
+              const siteHtml = s.mapUrl
+                ? `<a class="site-link" href="${s.mapUrl}" target="_blank" rel="noopener noreferrer">${s.site}</a>`
+                : `<strong>${s.site}</strong>`;
+              const injQty = s.actInj > 0 ? s.actInj : s.expInj;
+              return `
+                <div class="item">
+                  ${siteHtml}
+                  <div class="meta-line">
+                    <div><span>구분</span> ${s.sourceTag}</div>
+                    <div><span>제거일</span> ${s.removeSchedule}</div>
+                    <div><span>주입통</span> ${injQty.toLocaleString()}개</div>
+                    <div><span>작업주수</span> ${s.expTrees.toLocaleString()}주</div>
+                  </div>
+                </div>
+              `;
+            }).join("")
+          : `<div class="status">선택한 날짜(${targetDate})에 배정된 주입통제거 작업이 없습니다.</div>`;
+
+        const removedInj = allRemoval
+          .filter(s => s.removeIsoDate && s.removeIsoDate <= targetDate)
+          .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
+        const plannedInj = allRemoval
+          .filter(s => !s.removeIsoDate || s.removeIsoDate > targetDate)
+          .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
+        const totalInj = removedInj + plannedInj;
+
+        const workRowsForRemoval = allRemoval.map(s => ({
+          ...s,
+          schedule: s.removeSchedule
+        }));
+
+        grid.innerHTML = `
+          <section class="card">
+            <h2>1. 오늘의 작업</h2>
+            <div>${todayHtml}</div>
+          </section>
+          ${renderWorkSection(workRowsForRemoval, "2. 전체 작업 현황")}
+          <section class="card">
+            <h2>3. 제거 / 예정 주입통</h2>
+            ${renderKpis([
+              ["제거 주입통", `${removedInj.toLocaleString()}개`],
+              ["예정 주입통", `${plannedInj.toLocaleString()}개`]
+            ])}
+            <div class="status">전체 대상 ${totalInj.toLocaleString()}개 기준 (기준일 ${targetDate})</div>
+          </section>
+        `;
+        return;
+      }
+
+      const rows = await fetchModuleCsv(mod);
+      const sites = parseModuleRows(rows, targetDate, mod, currentMod === "pine" ? "재선충" : "영양제");
+
       const today = sites.filter(s => s.isoDate === targetDate);
-      document.getElementById("todayList").innerHTML = today.length
+      const todayHtml = today.length
         ? today.map(s => {
             const siteHtml = s.mapUrl
               ? `<a class="site-link" href="${s.mapUrl}" target="_blank" rel="noopener noreferrer">${s.site}</a>`
@@ -259,39 +324,39 @@
           }).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
 
-      // 2. 전체 작업 현황
-      const expTrees = sites.reduce((a, b) => a + b.expTrees, 0);
-      const actTrees = sites.reduce((a, b) => a + b.actTrees, 0);
-      const doneCount = sites.filter(s => s.actTrees > 0).length;
-      renderKpis(document.getElementById("workKpis"), [
-        ["작업장(실적/전체)", `${doneCount} / ${sites.length}`],
-        ["작업주수(실제/예상)", `${actTrees.toLocaleString()} / ${expTrees.toLocaleString()}`]
-      ]);
-      document.getElementById("workRows").innerHTML = sites.map(s =>
-        `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.expTrees.toLocaleString()}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
-      ).join("");
-
-      // 3. 사용 / 필요 약제량
       const expMl = sites.reduce((a, b) => a + b.expMl, 0);
       const usedMl = sites.reduce((a, b) => a + b.actMl, 0);
       const needMl = Math.max(0, expMl - usedMl);
-      renderKpis(document.getElementById("chemKpis"), [
-        ["사용 약제량", `${usedMl.toLocaleString()} mL`],
-        ["필요 약제량", `${needMl.toLocaleString()} mL`]
-      ]);
-      document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
-      // 4. 사용 / 필요 주입통
       const expInj = sites.reduce((a, b) => a + b.expInj, 0);
       const usedInj = sites.reduce((a, b) => a + b.actInj, 0);
       const neededInj = sites
         .filter(s => s.actTrees === 0 && s.actInj === 0)
         .reduce((a, b) => a + b.expInj, 0);
-      renderKpis(document.getElementById("injKpis"), [
-        ["사용 주입통", `${usedInj.toLocaleString()}개`],
-        ["필요 주입통", `${neededInj.toLocaleString()}개`]
-      ]);
-      document.getElementById("injNote").textContent = `예상 합계 ${expInj.toLocaleString()}개 기준`;
+
+      grid.innerHTML = `
+        <section class="card">
+          <h2>1. 오늘의 작업</h2>
+          <div>${todayHtml}</div>
+        </section>
+        ${renderWorkSection(sites, "2. 전체 작업 현황")}
+        <section class="card">
+          <h2>3. 사용 / 필요 약제량</h2>
+          ${renderKpis([
+            ["사용 약제량", `${usedMl.toLocaleString()} mL`],
+            ["필요 약제량", `${needMl.toLocaleString()} mL`]
+          ])}
+          <div class="status">예상 합계 ${expMl.toLocaleString()} mL 기준</div>
+        </section>
+        <section class="card">
+          <h2>4. 사용 / 필요 주입통</h2>
+          ${renderKpis([
+            ["사용 주입통", `${usedInj.toLocaleString()}개`],
+            ["필요 주입통", `${neededInj.toLocaleString()}개`]
+          ])}
+          <div class="status">예상 합계 ${expInj.toLocaleString()}개 기준</div>
+        </section>
+      `;
     }
 
     document.getElementById("modSelect").addEventListener("change", (e) => {
