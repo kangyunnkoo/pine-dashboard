@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>2027나무주사</title>
+  <title>2027나무주사(DASHBOARD)</title>
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --border:#334155; }
     * { box-sizing: border-box; }
@@ -33,7 +33,7 @@
 <body>
   <header>
     <div>
-      <h1 id="pageTitle" style="margin:0;font-size:20px;">2027 소나무재선충병 예방 나무주사</h1>
+      <h1 id="pageTitle" style="margin:0;font-size:20px;">2027나무주사(DASHBOARD)</h1>
       <div class="status" id="syncStatus">기준일 2026-12-26</div>
     </div>
     <div class="controls">
@@ -50,23 +50,27 @@
   <main class="grid" id="dashboardGrid"></main>
 
   <script>
+    const DASHBOARD_TITLE = "2027나무주사(DASHBOARD)";
+
     const MODULES = {
       pine: {
-        title: "2027 소나무재선충병 예방 나무주사",
+        title: DASHBOARD_TITLE,
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv", // 2027(재선충) CSV 게시 URL
         cacheKey: "dash_cache_pine_2027_v1",
         flagLabel: "영양제",
-        mapCol: 20 // U열
+        mapCol: 20,        // U열: 수목위치도
+        removalDoneCol: 21 // V열: 주입통제거여부
       },
       nutri: {
-        title: "2027 소나무 영양제 나무주사",
+        title: DASHBOARD_TITLE,
         csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1325738844&single=true&output=csv", // 2027(영양제) CSV 게시 URL
         cacheKey: "dash_cache_nutri_2027_v1",
         flagLabel: "재선충작업",
-        mapCol: 19 // T열
+        mapCol: 19,        // T열: 수목위치도
+        removalDoneCol: 20 // U열: 주입통제거여부
       },
       removal: {
-        title: "2027 소나무 주입통제거",
+        title: DASHBOARD_TITLE,
         flagLabel: "구분"
       }
     };
@@ -75,11 +79,13 @@
 
     const toNum = (v) => Number(String(v ?? "").replace(/[^\d.-]/g, "")) || 0;
 
-    function toBoolText(v) {
+    function toBool(v) {
       const s = String(v ?? "").trim().toLowerCase();
-      if (s === "true" || s === "o" || s === "예" || s === "1") return "true";
-      if (s === "false" || s === "x" || s === "아니오" || s === "0" || s === "") return "false";
-      return s;
+      return s === "true" || s === "o" || s === "예" || s === "1";
+    }
+
+    function toBoolText(v) {
+      return toBool(v) ? "true" : "false";
     }
 
     function normalizeUrl(val) {
@@ -125,7 +131,7 @@
       const top = headerIdx > 0 ? rows[headerIdx - 1] : [];
       const mid = headerIdx >= 0 ? rows[headerIdx] : [];
       const sub = headerIdx >= 0 ? (rows[headerIdx + 1] || []) : [];
-      const len = Math.max(top.length, mid.length, sub.length, 21);
+      const len = Math.max(top.length, mid.length, sub.length, 22);
       const labels = Array.from({ length: len }, (_, i) =>
         [top[i], mid[i], sub[i]].map(v => String(v ?? "").trim()).filter(Boolean).join(" ")
       );
@@ -139,7 +145,7 @@
         dataStart: headerIdx >= 0 ? headerIdx + 2 : 5,
         contract: findCol(l => l.includes("계약사항"), 0),
         schedule: findCol(l => l === "일정" || l.includes("일정"), 1),
-        removeSchedule: findCol(l => l.includes("주입통제거") || l.includes("주입병제거"), 2),
+        removeSchedule: findCol(l => l.includes("주입통제거") && !l.includes("여부"), 2),
         flagCol: findCol(l => l.includes("영양제작업") || l.includes("재선충작업") || l.includes("동시작제"), 3),
         expTrees: findCol(l => l.includes("예상(주)"), 4),
         actTrees: findCol(l => l.includes("실제(주)"), 5),
@@ -165,6 +171,7 @@
           const site = rawContract.split("[")[0].trim();
           const schedule = String(r[map.schedule] ?? "").trim();
           const removeSchedule = String(r[map.removeSchedule] ?? "").trim();
+          const removalDone = mod.removalDoneCol !== undefined ? toBool(r[mod.removalDoneCol]) : false;
           return {
             sourceTag,
             site,
@@ -172,6 +179,7 @@
             isoDate: parseMonthDay(schedule, targetDate),
             removeSchedule,
             removeIsoDate: parseMonthDay(removeSchedule, targetDate),
+            removalDone,
             flagText: toBoolText(r[map.flagCol]),
             expTrees: toNum(r[map.expTrees]),
             actTrees: toNum(r[map.actTrees]),
@@ -208,22 +216,39 @@
       ).join("")}</div>`;
     }
 
-    function renderWorkSection(sites, title = "2. 전체 작업 현황") {
-      const expTrees = sites.reduce((a, b) => a + b.expTrees, 0);
+    function renderWorkSection(sites, options = {}) {
+      const {
+        title = "2. 전체 작업 현황",
+        actualOnlyTrees = false,
+        isDoneFn = (s) => s.actTrees > 0
+      } = options;
+
+      const expTrees = actualOnlyTrees ? 0 : sites.reduce((a, b) => a + b.expTrees, 0);
       const actTrees = sites.reduce((a, b) => a + b.actTrees, 0);
-      const doneCount = sites.filter(s => s.actTrees > 0).length;
+      const doneCount = sites.filter(isDoneFn).length;
+      const treeKpiVal = actualOnlyTrees
+        ? `${actTrees.toLocaleString()}주`
+        : `${actTrees.toLocaleString()} / ${expTrees.toLocaleString()}`;
+
       return `
         <section class="card">
           <h2>${title}</h2>
           ${renderKpis([
-            ["작업장(실적/전체)", `${doneCount} / ${sites.length}`],
-            ["작업주수(실제/예상)", `${actTrees.toLocaleString()} / ${expTrees.toLocaleString()}`]
+            ["작업장(완료/전체)", `${doneCount} / ${sites.length}`],
+            [actualOnlyTrees ? "작업주수(실제)" : "작업주수(실제/예상)", treeKpiVal]
           ])}
           <div style="max-height:260px;overflow:auto;">
             <table>
-              <thead><tr><th>현장</th><th>일정</th><th class="num">예상주</th><th class="num">실제주</th></tr></thead>
-              <tbody>${sites.map(s =>
-                `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.expTrees.toLocaleString()}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
+              <thead>
+                <tr>
+                  <th>현장</th>
+                  <th>일정</th>
+                  ${actualOnlyTrees ? '<th class="num">실제주</th>' : '<th class="num">예상주</th><th class="num">실제주</th>'}
+                </tr>
+              </thead>
+              <tbody>${sites.map(s => actualOnlyTrees
+                ? `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
+                : `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.expTrees.toLocaleString()}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
               ).join("")}</tbody>
             </table>
           </div>
@@ -236,8 +261,8 @@
       const targetDate = document.getElementById("targetDate").value;
       const grid = document.getElementById("dashboardGrid");
 
-      document.title = mod.title;
-      document.getElementById("pageTitle").textContent = mod.title;
+      document.title = DASHBOARD_TITLE;
+      document.getElementById("pageTitle").textContent = DASHBOARD_TITLE;
       document.getElementById("syncStatus").textContent = `기준일 ${targetDate}`;
 
       if (currentMod === "removal") {
@@ -263,7 +288,7 @@
                     <div><span>구분</span> ${s.sourceTag}</div>
                     <div><span>제거일</span> ${s.removeSchedule}</div>
                     <div><span>주입통</span> ${injQty.toLocaleString()}개</div>
-                    <div><span>작업주수</span> ${s.expTrees.toLocaleString()}주</div>
+                    <div><span>작업주수</span> ${s.actTrees.toLocaleString()}주</div>
                   </div>
                 </div>
               `;
@@ -271,10 +296,10 @@
           : `<div class="status">선택한 날짜(${targetDate})에 배정된 주입통제거 작업이 없습니다.</div>`;
 
         const removedInj = allRemoval
-          .filter(s => s.removeIsoDate && s.removeIsoDate <= targetDate)
+          .filter(s => s.removalDone)
           .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
         const plannedInj = allRemoval
-          .filter(s => !s.removeIsoDate || s.removeIsoDate > targetDate)
+          .filter(s => !s.removalDone)
           .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
         const totalInj = removedInj + plannedInj;
 
@@ -288,14 +313,18 @@
             <h2>1. 오늘의 작업</h2>
             <div>${todayHtml}</div>
           </section>
-          ${renderWorkSection(workRowsForRemoval, "2. 전체 작업 현황")}
+          ${renderWorkSection(workRowsForRemoval, {
+            title: "2. 전체 작업 현황",
+            actualOnlyTrees: true,
+            isDoneFn: (s) => s.removalDone
+          })}
           <section class="card">
             <h2>3. 제거 / 예정 주입통</h2>
             ${renderKpis([
               ["제거 주입통", `${removedInj.toLocaleString()}개`],
               ["예정 주입통", `${plannedInj.toLocaleString()}개`]
             ])}
-            <div class="status">전체 대상 ${totalInj.toLocaleString()}개 기준 (기준일 ${targetDate})</div>
+            <div class="status">전체 대상 ${totalInj.toLocaleString()}개 기준 (주입통제거여부 기준)</div>
           </section>
         `;
         return;
@@ -339,7 +368,7 @@
           <h2>1. 오늘의 작업</h2>
           <div>${todayHtml}</div>
         </section>
-        ${renderWorkSection(sites, "2. 전체 작업 현황")}
+        ${renderWorkSection(sites, { title: "2. 전체 작업 현황" })}
         <section class="card">
           <h2>3. 사용 / 필요 약제량</h2>
           ${renderKpis([
