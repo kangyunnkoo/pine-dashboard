@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>2027(재선충) 나무의사 협업 대시보드</title>
+  <title>2027 재선충병 예방 나무주사</title>
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --border:#334155; }
     * { box-sizing: border-box; }
     body { margin:0; font-family: system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:16px; }
     header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin-bottom:16px; }
     .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-    input, select, button { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:14px; }
+    input, button { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:14px; }
     button { cursor:pointer; border-color:var(--accent); }
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
@@ -29,17 +29,11 @@
 <body>
   <header>
     <div>
-      <h1 style="margin:0;font-size:20px;">2027(재선충) 협업 뷰어 (읽기 전용)</h1>
+      <h1 style="margin:0;font-size:20px;">2027 재선충병 예방 나무주사</h1>
       <div class="status" id="syncStatus">대기 중</div>
     </div>
     <div class="controls">
       <input type="date" id="targetDate" value="2026-12-26" />
-      <select id="docFilter" title="보기 필터(시트 저장 없음)">
-        <option value="all">전체 보기</option>
-        <option value="doc1">나무의사 1</option>
-        <option value="doc2">나무의사 2</option>
-        <option value="doc3">나무의사 3</option>
-      </select>
       <button id="refreshBtn" type="button">새로고침</button>
     </div>
   </header>
@@ -63,14 +57,14 @@
       </div>
     </section>
 
-    <!-- 3. 사용/필요 약제량 -->
+    <!-- 3. 사용 / 필요 약제량 -->
     <section class="card">
       <h2>3. 사용 / 필요 약제량 (mL)</h2>
       <div class="kpis" id="chemKpis"></div>
       <div class="status" id="chemNote"></div>
     </section>
 
-    <!-- 4. 사용/필요 주입통 -->
+    <!-- 4. 사용 / 필요 주입통 -->
     <section class="card">
       <h2>4. 사용 / 필요 주입통</h2>
       <div class="kpis" id="injKpis"></div>
@@ -81,16 +75,8 @@
   <script>
     const CONFIG = {
       // 2027(재선충) 탭의 '웹에 게시 > CSV' URL만 입력
-      CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv",
-      // 시트 행에 담당자 컬럼이 없다면 계약사항/현장명으로 3인 분류(선택)
-      DOC_MAP: {
-        doc1: [],
-        doc2: [],
-        doc3: []
-      },
+      CSV_URL: "",
       INJECTOR: {
-        initialQty: 8000,
-        initialDate: "2026-11-20",
         unitPrice: 380,
         fallbackExpectedTotal: 10080,
         fallbackUsed: 5394
@@ -130,13 +116,6 @@
       return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
 
-    function detectDoc(siteName) {
-      for (const [key, list] of Object.entries(CONFIG.DOC_MAP)) {
-        if (list.some(name => siteName.includes(name))) return key;
-      }
-      return "unassigned";
-    }
-
     function findHeaderRow(rows) {
       return rows.find(r => r.includes("계약사항") && r.includes("일정")) || [];
     }
@@ -157,7 +136,6 @@
       const colExpMl = idx("예상(mL)", 6);
       const colActMl = idx("실제(mL)", 7);
 
-      // 다단 헤더 중복명 대비: 뒤쪽 합계 열 우선 탐색
       const expInjIdx = header.lastIndexOf("예상(주입통)");
       const actInjIdx = header.lastIndexOf("실제(주입통)");
 
@@ -169,7 +147,6 @@
           const schedule = r[colSchedule] || "";
           return {
             site,
-            doc: detectDoc(site),
             schedule,
             isoDate: parseMonthDay(schedule, targetDate),
             removeBottle: r[colRemove] || "-",
@@ -211,13 +188,8 @@
 
     async function render() {
       const targetDate = document.getElementById("targetDate").value;
-      const docFilter = document.getElementById("docFilter").value;
       const { rows, source } = await fetchPineCsv();
-      const allSites = parsePineRows(rows, targetDate);
-
-      const sites = docFilter === "all"
-        ? allSites
-        : allSites.filter(s => s.doc === docFilter);
+      const sites = parsePineRows(rows, targetDate);
 
       document.getElementById("syncStatus").textContent =
         `기준일 ${targetDate} · 소스: 2027(재선충) · ${source} · 조회 ${sites.length}개소`;
@@ -255,28 +227,26 @@
       ]);
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
-      // 4. 사용 / 필요 주입통 (2026/11/20 최초 8,000개 기준)
-      const { initialQty, initialDate, unitPrice, fallbackExpectedTotal, fallbackUsed } = CONFIG.INJECTOR;
-      const usedInj = allSites.some(s => s.actInj > 0)
-        ? allSites.reduce((a, b) => a + b.actInj, 0)
+      // 4. 사용 / 필요 주입통 (남은 작업 기준)
+      const { unitPrice, fallbackExpectedTotal, fallbackUsed } = CONFIG.INJECTOR;
+      const usedInj = sites.some(s => s.actInj > 0)
+        ? sites.reduce((a, b) => a + b.actInj, 0)
         : fallbackUsed;
-      const expInj = allSites.some(s => s.expInj > 0)
-        ? Math.max(fallbackExpectedTotal, allSites.reduce((a, b) => a + b.expInj, 0))
+      const expInj = sites.some(s => s.expInj > 0)
+        ? Math.max(fallbackExpectedTotal, sites.reduce((a, b) => a + b.expInj, 0))
         : fallbackExpectedTotal;
-      const stockLeft = initialQty - usedInj;
-      const needBuy = Math.max(0, expInj - initialQty);
+      const remainingInj = Math.max(0, expInj - usedInj);
 
       renderKpis(document.getElementById("injKpis"), [
-        ["사용 / 최초확보", `${usedInj.toLocaleString()} / ${initialQty.toLocaleString()}`],
-        ["추가 필요 주입통", `${needBuy.toLocaleString()}개`]
+        ["사용 주입통", `${usedInj.toLocaleString()}개`],
+        ["필요 주입통", `${remainingInj.toLocaleString()}개`]
       ]);
       document.getElementById("injNote").textContent =
-        `${initialDate} 기준 8,000개 · 보유잔량 ${stockLeft.toLocaleString()}개 · 예상 추가금액 ${(needBuy * unitPrice).toLocaleString()}원`;
+        `전체 예상 ${expInj.toLocaleString()}개 기준 · 잔여 금액 ${(remainingInj * unitPrice).toLocaleString()}원 (${unitPrice}원/개)`;
     }
 
     document.getElementById("refreshBtn").addEventListener("click", render);
     document.getElementById("targetDate").addEventListener("change", render);
-    document.getElementById("docFilter").addEventListener("change", render);
     render();
   </script>
 </body>
