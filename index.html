@@ -70,12 +70,10 @@
 
   <script>
     const CONFIG = {
-      // 2027(재선충) 탭의 '웹에 게시 > CSV(.csv)' URL 입력
+      // 2027(재선충) 탭의 '웹에 게시 > CSV(.csv)' URL
       CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv",
       INJECTOR: {
-        unitPrice: 380,
-        fallbackExpectedTotal: 10080,
-        fallbackUsed: 5394
+        unitPrice: 380
       }
     };
 
@@ -113,79 +111,75 @@
     }
 
     function buildColumnMap(rows) {
-      const headerRowIdx = rows.findIndex(r => r.some(c => String(c).includes("계약사항")));
-      if (headerRowIdx < 0) return {};
-      const top = rows[Math.max(0, headerRowIdx - 1)] || [];
-      const mid = rows[headerRowIdx] || [];
-      const sub = rows[headerRowIdx + 1] || [];
-      const len = Math.max(top.length, mid.length, sub.length);
-      const labels = [];
-      for (let i = 0; i < len; i++) {
-        labels.push([top[i], mid[i], sub[i]].map(v => String(v ?? "").trim()).filter(Boolean).join(" "));
-      }
-      const findLast = (pred) => {
-        for (let i = labels.length - 1; i >= 0; i--) {
-          if (pred(labels[i])) return i;
-        }
-        return -1;
+      const headerIdx = rows.findIndex(r => r.some(c => String(c).includes("계약사항")));
+      const top = headerIdx > 0 ? rows[headerIdx - 1] : [];
+      const mid = headerIdx >= 0 ? rows[headerIdx] : [];
+      const sub = headerIdx >= 0 ? (rows[headerIdx + 1] || []) : [];
+      const len = Math.max(top.length, mid.length, sub.length, 11);
+      const labels = Array.from({ length: len }, (_, i) =>
+        [top[i], mid[i], sub[i]].map(v => String(v ?? "").trim()).filter(Boolean).join(" ")
+      );
+
+      const findCol = (pred, fallback) => {
+        const idx = labels.findIndex(pred);
+        return idx >= 0 ? idx : fallback;
       };
-      const findFirst = (pred) => labels.findIndex(pred);
+
       return {
-        dataStartRow: headerRowIdx + 2,
-        contract: findFirst(l => l.includes("계약사항")),
-        schedule: findFirst(l => l.includes("일정")),
-        removeBottle: findFirst(l => l.includes("주입병제거")),
-        nutriWork: findFirst(l => l.includes("영양제작업")),
-        expTrees: findFirst(l => l.includes("예상(주)")),
-        actTrees: findFirst(l => l.includes("실제(주)")),
-        expMl: findFirst(l => l.includes("예상(mL)") || l.includes("상(mL)")),
-        actMl: findFirst(l => l.includes("실제(mL)")),
-        expInj: findLast(l => l.includes("예상(주입통)")),
-        actInj: findLast(l => l.includes("실제(주입통)"))
+        dataStart: headerIdx >= 0 ? headerIdx + 2 : 5,
+        contract: findCol(l => l.includes("계약사항"), 0),
+        schedule: findCol(l => l === "일정" || l.includes("일정"), 1),
+        removeBottle: findCol(l => l.includes("주입통제거") || l.includes("주입병제거"), 2),
+        nutriWork: findCol(l => l.includes("영양제작업"), 3),
+        expTrees: findCol(l => l.includes("예상(주)"), 4),
+        actTrees: findCol(l => l.includes("실제(주)"), 5),
+        expMl: findCol(l => l.includes("예상(mL)") || l.includes("약제(mL) 예상"), 6),
+        actMl: findCol(l => l.includes("실제(mL)") || l.includes("약제(mL) 실제"), 7),
+        expInj: findCol(l => l.includes("주입통(개) 예상") || (l.includes("주입통") && l.includes("예상")), 9),
+        actInj: findCol(l => l.includes("주입통(개) 실제") || (l.includes("주입통") && l.includes("실제")), 10)
       };
     }
 
     function parsePineRows(rows, targetDate) {
+      if (!rows.length) return [];
       const map = buildColumnMap(rows);
-      const start = map.dataStartRow ?? 0;
-      const colContract = map.contract >= 0 ? map.contract : 0;
 
       return rows
-        .slice(start)
+        .slice(map.dataStart)
         .filter(r => {
-          const c = String(r[colContract] ?? "").trim();
+          const c = String(r[map.contract] ?? "").trim();
           return c && !c.startsWith("합계") && (c.includes("[") || /\d{1,2}\/\d{1,2}/.test(String(r[map.schedule] ?? "")));
         })
         .map(r => {
-          const rawContract = String(r[colContract] ?? "").trim();
+          const rawContract = String(r[map.contract] ?? "").trim();
           const site = rawContract.split("[")[0].trim();
-          const schedule = map.schedule >= 0 ? String(r[map.schedule] ?? "").trim() : "";
+          const schedule = String(r[map.schedule] ?? "").trim();
           return {
             site,
             schedule,
             isoDate: parseMonthDay(schedule, targetDate),
-            removeBottle: map.removeBottle >= 0 ? (String(r[map.removeBottle] ?? "").trim() || "-") : "-",
-            nutriWork: map.nutriWork >= 0 ? (String(r[map.nutriWork] ?? "").trim() || "-") : "-",
-            expTrees: map.expTrees >= 0 ? toNum(r[map.expTrees]) : 0,
-            actTrees: map.actTrees >= 0 ? toNum(r[map.actTrees]) : 0,
-            expMl: map.expMl >= 0 ? toNum(r[map.expMl]) : 0,
-            actMl: map.actMl >= 0 ? toNum(r[map.actMl]) : 0,
-            expInj: map.expInj >= 0 ? toNum(r[map.expInj]) : 0,
-            actInj: map.actInj >= 0 ? toNum(r[map.actInj]) : 0
+            removeBottle: String(r[map.removeBottle] ?? "").trim() || "-",
+            nutriWork: String(r[map.nutriWork] ?? "").trim() || "-",
+            expTrees: toNum(r[map.expTrees]),
+            actTrees: toNum(r[map.actTrees]),
+            expMl: toNum(r[map.expMl]),
+            actMl: toNum(r[map.actMl]),
+            expInj: toNum(r[map.expInj]),
+            actInj: toNum(r[map.actInj])
           };
         });
     }
 
     async function fetchPineCsv() {
       if (!CONFIG.CSV_URL) return [];
-      const cacheKey = "pine_2027_readonly_cache";
+      const cacheKey = "pine_2027_readonly_cache_v3";
       try {
         const res = await fetch(CONFIG.CSV_URL, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         localStorage.setItem(cacheKey, JSON.stringify({ text, savedAt: new Date().toISOString() }));
         return parseCSV(text);
-      } catch (e) {
+      } catch {
         const cached = localStorage.getItem(cacheKey);
         if (cached) {
           const parsed = JSON.parse(cached);
@@ -214,7 +208,7 @@
         ? today.map(s => `
             <div class="item">
               <strong>${s.site}</strong>
-              <div class="status">일정 ${s.schedule} · 주입병제거 ${s.removeBottle} · 영양제 ${s.nutriWork} · 예상 ${s.expMl.toLocaleString()}mL</div>
+              <div class="status">일정 ${s.schedule} · 주입통제거 ${s.removeBottle} · 영양제 ${s.nutriWork} · 예상 ${s.expMl.toLocaleString()}mL</div>
             </div>
           `).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
@@ -242,30 +236,17 @@
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
       // 4. 사용 / 필요 주입통 (현재까지 사용한 양 / 앞으로 작업에 필요한 양)
-      const { unitPrice, fallbackExpectedTotal, fallbackUsed } = CONFIG.INJECTOR;
-      const hasSheetActInj = sites.some(s => s.actInj > 0);
-      const usedInj = hasSheetActInj
-        ? sites.reduce((a, b) => a + b.actInj, 0)
-        : fallbackUsed;
-
-      const remainingFromRows = sites
+      const usedInj = sites.reduce((a, b) => a + b.actInj, 0);
+      const neededInj = sites
         .filter(s => s.actTrees === 0 && s.actInj === 0)
         .reduce((a, b) => a + b.expInj, 0);
-
-      const totalExpInj = sites.some(s => s.expInj > 0)
-        ? Math.max(fallbackExpectedTotal, sites.reduce((a, b) => a + b.expInj, 0))
-        : fallbackExpectedTotal;
-
-      const neededInj = remainingFromRows > 0
-        ? remainingFromRows
-        : Math.max(0, totalExpInj - usedInj);
 
       renderKpis(document.getElementById("injKpis"), [
         ["사용 주입통", `${usedInj.toLocaleString()}개`],
         ["필요 주입통", `${neededInj.toLocaleString()}개`]
       ]);
       document.getElementById("injNote").textContent =
-        `향후 작업 예상 금액 ${(neededInj * unitPrice).toLocaleString()}원 (${unitPrice}원/개 기준)`;
+        `향후 작업 예상 금액 ${(neededInj * CONFIG.INJECTOR.unitPrice).toLocaleString()}원 (${CONFIG.INJECTOR.unitPrice}원/개 기준)`;
     }
 
     document.getElementById("refreshBtn").addEventListener("click", render);
