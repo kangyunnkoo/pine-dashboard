@@ -39,13 +39,11 @@
   </header>
 
   <main class="grid">
-    <!-- 1. 오늘의 작업 -->
     <section class="card">
       <h2>1. 오늘의 작업</h2>
       <div id="todayList"></div>
     </section>
 
-    <!-- 2. 전체 작업 현황 -->
     <section class="card">
       <h2>2. 전체 작업 현황</h2>
       <div class="kpis" id="workKpis"></div>
@@ -57,14 +55,12 @@
       </div>
     </section>
 
-    <!-- 3. 사용 / 필요 약제량 -->
     <section class="card">
       <h2>3. 사용 / 필요 약제량 (mL)</h2>
       <div class="kpis" id="chemKpis"></div>
       <div class="status" id="chemNote"></div>
     </section>
 
-    <!-- 4. 사용 / 필요 주입통 -->
     <section class="card">
       <h2>4. 사용 / 필요 주입통</h2>
       <div class="kpis" id="injKpis"></div>
@@ -74,7 +70,7 @@
 
   <script>
     const CONFIG = {
-      // 2027(재선충) 탭의 '웹에 게시 > CSV' URL만 입력
+      // 2027(재선충) 탭의 '웹에 게시 > CSV' URL
       CSV_URL: "",
       INJECTOR: {
         unitPrice: 380,
@@ -116,47 +112,67 @@
       return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
 
-    function findHeaderRow(rows) {
-      return rows.find(r => r.includes("계약사항") && r.includes("일정")) || [];
+    // 다단 헤더를 합쳐서 열 이름을 안정적으로 찾음
+    function buildColumnMap(rows) {
+      const headerRowIdx = rows.findIndex(r => r.some(c => String(c).includes("계약사항")));
+      if (headerRowIdx < 0) return {};
+      const top = rows[Math.max(0, headerRowIdx - 1)] || [];
+      const mid = rows[headerRowIdx] || [];
+      const sub = rows[headerRowIdx + 1] || [];
+      const len = Math.max(top.length, mid.length, sub.length);
+      const labels = [];
+      for (let i = 0; i < len; i++) {
+        labels.push([top[i], mid[i], sub[i]].map(v => String(v ?? "").trim()).filter(Boolean).join(" "));
+      }
+      const findLast = (pred) => {
+        for (let i = labels.length - 1; i >= 0; i--) {
+          if (pred(labels[i])) return i;
+        }
+        return -1;
+      };
+      const findFirst = (pred) => labels.findIndex(pred);
+      return {
+        dataStartRow: headerRowIdx + 2,
+        contract: findFirst(l => l.includes("계약사항")),
+        schedule: findFirst(l => l.includes("일정")),
+        removeBottle: findFirst(l => l.includes("주입병제거")),
+        nutriWork: findFirst(l => l.includes("영양제작업")),
+        expTrees: findFirst(l => l.includes("예상(주)")),
+        actTrees: findFirst(l => l.includes("실제(주)")),
+        expMl: findFirst(l => l.includes("예상(mL)") || l.includes("상(mL)")),
+        actMl: findFirst(l => l.includes("실제(mL)")),
+        expInj: findLast(l => l.includes("예상(주입통)")),
+        actInj: findLast(l => l.includes("실제(주입통)"))
+      };
     }
 
     function parsePineRows(rows, targetDate) {
-      const header = findHeaderRow(rows);
-      const idx = (name, fallback) => {
-        const i = header.indexOf(name);
-        return i >= 0 ? i : fallback;
-      };
-
-      const colContract = idx("계약사항", 0);
-      const colSchedule = idx("일정", 1);
-      const colRemove = idx("주입병제거", 2);
-      const colNutri = idx("영양제작업", 3);
-      const colExpTrees = idx("예상(주)", 4);
-      const colActTrees = idx("실제(주)", 5);
-      const colExpMl = idx("예상(mL)", 6);
-      const colActMl = idx("실제(mL)", 7);
-
-      const expInjIdx = header.lastIndexOf("예상(주입통)");
-      const actInjIdx = header.lastIndexOf("실제(주입통)");
+      const map = buildColumnMap(rows);
+      const start = map.dataStartRow ?? 0;
+      const colContract = map.contract >= 0 ? map.contract : 0;
 
       return rows
-        .filter(r => r[colContract] && r[colContract].includes("[") && !String(r[colContract]).startsWith("합계"))
+        .slice(start)
+        .filter(r => {
+          const c = String(r[colContract] ?? "").trim();
+          return c && !c.startsWith("합계") && (c.includes("[") || /\d{1,2}\/\d{1,2}/.test(String(r[map.schedule] ?? "")));
+        })
         .map(r => {
-          const rawContract = r[colContract];
+          const rawContract = String(r[colContract] ?? "").trim();
           const site = rawContract.split("[")[0].trim();
-          const schedule = r[colSchedule] || "";
+          const schedule = map.schedule >= 0 ? String(r[map.schedule] ?? "").trim() : "";
           return {
             site,
             schedule,
             isoDate: parseMonthDay(schedule, targetDate),
-            removeBottle: r[colRemove] || "-",
-            nutriWork: r[colNutri] || "-",
-            expTrees: toNum(r[colExpTrees]),
-            actTrees: toNum(r[colActTrees]),
-            expMl: toNum(r[colExpMl]),
-            actMl: toNum(r[colActMl]),
-            expInj: expInjIdx >= 0 ? toNum(r[expInjIdx]) : 0,
-            actInj: actInjIdx >= 0 ? toNum(r[actInjIdx]) : 0
+            removeBottle: map.removeBottle >= 0 ? (String(r[map.removeBottle] ?? "").trim() || "-") : "-",
+            nutriWork: map.nutriWork >= 0 ? (String(r[map.nutriWork] ?? "").trim() || "-") : "-",
+            expTrees: map.expTrees >= 0 ? toNum(r[map.expTrees]) : 0,
+            actTrees: map.actTrees >= 0 ? toNum(r[map.actTrees]) : 0,
+            expMl: map.expMl >= 0 ? toNum(r[map.expMl]) : 0,
+            actMl: map.actMl >= 0 ? toNum(r[map.actMl]) : 0,
+            expInj: map.expInj >= 0 ? toNum(r[map.expInj]) : 0,
+            actInj: map.actInj >= 0 ? toNum(r[map.actInj]) : 0
           };
         });
     }
@@ -227,7 +243,7 @@
       ]);
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
-      // 4. 사용 / 필요 주입통 (남은 작업 기준)
+      // 4. 사용 / 필요 주입통
       const { unitPrice, fallbackExpectedTotal, fallbackUsed } = CONFIG.INJECTOR;
       const usedInj = sites.some(s => s.actInj > 0)
         ? sites.reduce((a, b) => a + b.actInj, 0)
