@@ -25,14 +25,16 @@
     .status { font-size:12px; color:var(--muted); }
     .item { padding:10px 0; border-bottom:1px solid var(--border); }
     .meta-line {
-        margin-top: 6px;
-        font-size: 13px;
-        color: var(--text);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .meta-line span { color: var(--muted);  </style>
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .meta-line span { color: var(--muted);
+</style>
 </head>
 <body>
   <header>
@@ -217,17 +219,17 @@
       const rows = await fetchPineCsv();
       const sites = parsePineRows(rows, targetDate);
 
-      // 1. 오늘의 작업 (작업주수·영양제·주입통·약제 한 줄 표시)
+      // 1. 오늘의 작업 (넘치면 자연스럽게 다음 줄로 개행)
       const today = sites.filter(s => s.isoDate === targetDate);
       document.getElementById("todayList").innerHTML = today.length
         ? today.map(s => `
             <div class="item">
               <strong>${s.site}</strong>
               <div class="meta-line">
-                <span>작업주수</span> ${s.expTrees.toLocaleString()}주 ·
-                <span>영양제</span> ${s.nutriWork} ·
-                <span>주입통</span> ${s.expInj.toLocaleString()}개 ·
-                <span>약제</span> ${s.expMl.toLocaleString()}mL
+                <div><span>작업주수</span> ${s.expTrees.toLocaleString()}주</div>
+                <div><span>영양제</span> ${s.nutriWork}</div>
+                <div><span>주입통</span> ${s.expInj.toLocaleString()}개</div>
+                <div><span>약제</span> ${s.expMl.toLocaleString()}mL</div>
               </div>
             </div>
           `).join("")
