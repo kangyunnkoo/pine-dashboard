@@ -314,7 +314,22 @@
         const nutriSites = parseModuleRows(nutriRows, targetDate, MODULES.nutri, "영양제", "nutri");
         const allRemoval = [...pineSites, ...nutriSites].filter(s => s.removeSchedule);
 
-        const todayRemoval = allRemoval.filter(s => s.removeIsoDate === targetDate);
+        const compareRemovalAsc = (a, b) => {
+          if (a.removeIsoDate && b.removeIsoDate) {
+            const byDate = a.removeIsoDate.localeCompare(b.removeIsoDate);
+            if (byDate !== 0) return byDate;
+          } else if (a.removeIsoDate) {
+            return -1;
+          } else if (b.removeIsoDate) {
+            return 1;
+          }
+          return a.site.localeCompare(b.site, "ko");
+        };
+
+        const todayRemoval = allRemoval
+          .filter(s => s.removeIsoDate === targetDate)
+          .sort(compareRemovalAsc);
+
         const todayHtml = todayRemoval.length
           ? todayRemoval.map(s => {
               const siteHtml = s.mapUrl
@@ -343,10 +358,12 @@
           .reduce((a, b) => a + (b.actInj > 0 ? b.actInj : b.expInj), 0);
         const totalInj = removedInj + plannedInj;
 
-        const workRowsForRemoval = allRemoval.map(s => ({
-          ...s,
-          schedule: s.removeSchedule
-        }));
+        const workRowsForRemoval = [...allRemoval]
+          .sort(compareRemovalAsc)
+          .map(s => ({
+            ...s,
+            schedule: s.removeSchedule
+          }));
 
         grid.innerHTML = `
           <section class="card">
