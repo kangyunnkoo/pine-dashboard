@@ -30,7 +30,7 @@
   <header>
     <div>
       <h1 style="margin:0;font-size:20px;">2027 재선충병 예방 나무주사</h1>
-      <div class="status" id="syncStatus">대기 중</div>
+      <div class="status" id="syncStatus">기준일 2026-12-26</div>
     </div>
     <div class="controls">
       <input type="date" id="targetDate" value="2026-12-26" />
@@ -70,7 +70,7 @@
 
   <script>
     const CONFIG = {
-      // 2027(재선충) 탭의 '웹에 게시 > CSV' URL
+      // 2027(재선충) 탭의 '웹에 게시 > CSV(.csv)' URL 입력
       CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv",
       INJECTOR: {
         unitPrice: 380,
@@ -112,7 +112,6 @@
       return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
 
-    // 다단 헤더를 합쳐서 열 이름을 안정적으로 찾음
     function buildColumnMap(rows) {
       const headerRowIdx = rows.findIndex(r => r.some(c => String(c).includes("계약사항")));
       if (headerRowIdx < 0) return {};
@@ -172,27 +171,27 @@
             expMl: map.expMl >= 0 ? toNum(r[map.expMl]) : 0,
             actMl: map.actMl >= 0 ? toNum(r[map.actMl]) : 0,
             expInj: map.expInj >= 0 ? toNum(r[map.expInj]) : 0,
-            actInj: map.actInj >= 0 ? toNum(r[map.actInj]) : 0
+            actInj: map.actInj >= 0 ? toNum(r[actInjIdx]) : 0
           };
         });
     }
 
     async function fetchPineCsv() {
-      if (!CONFIG.CSV_URL) return { rows: [], source: "CSV_URL 미설정" };
+      if (!CONFIG.CSV_URL) return [];
       const cacheKey = "pine_2027_readonly_cache";
       try {
         const res = await fetch(CONFIG.CSV_URL, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         localStorage.setItem(cacheKey, JSON.stringify({ text, savedAt: new Date().toISOString() }));
-        return { rows: parseCSV(text), source: "실시간 CSV" };
+        return parseCSV(text);
       } catch (e) {
         const cached = localStorage.getItem(cacheKey);
         if (cached) {
           const parsed = JSON.parse(cached);
-          return { rows: parseCSV(parsed.text), source: `캐시(${parsed.savedAt.slice(0, 16)})` };
+          return parseCSV(parsed.text);
         }
-        return { rows: [], source: `오류(${e.message})` };
+        return [];
       }
     }
 
@@ -204,13 +203,11 @@
 
     async function render() {
       const targetDate = document.getElementById("targetDate").value;
-      const { rows, source } = await fetchPineCsv();
+      document.getElementById("syncStatus").textContent = `기준일 ${targetDate}`;
+
+      const rows = await fetchPineCsv();
       const sites = parsePineRows(rows, targetDate);
 
-      document.getElementById("syncStatus").textContent =
-        `기준일 ${targetDate} · 소스: 2027(재선충) · ${source} · 조회 ${sites.length}개소`;
-
-      // 1. 오늘의 작업
       const today = sites.filter(s => s.isoDate === targetDate);
       document.getElementById("todayList").innerHTML = today.length
         ? today.map(s => `
@@ -221,7 +218,6 @@
           `).join("")
         : `<div class="status">선택한 날짜(${targetDate})에 배정된 작업이 없습니다.</div>`;
 
-      // 2. 전체 작업 현황
       const expTrees = sites.reduce((a, b) => a + b.expTrees, 0);
       const actTrees = sites.reduce((a, b) => a + b.actTrees, 0);
       const doneCount = sites.filter(s => s.actTrees > 0).length;
@@ -233,7 +229,6 @@
         `<tr><td>${s.site}</td><td>${s.schedule}</td><td class="num">${s.expTrees.toLocaleString()}</td><td class="num">${s.actTrees.toLocaleString()}</td></tr>`
       ).join("");
 
-      // 3. 사용 / 필요 약제량
       const expMl = sites.reduce((a, b) => a + b.expMl, 0);
       const usedMl = sites.reduce((a, b) => a + b.actMl, 0);
       const needMl = Math.max(0, expMl - usedMl);
@@ -243,7 +238,6 @@
       ]);
       document.getElementById("chemNote").textContent = `예상 합계 ${expMl.toLocaleString()} mL 기준`;
 
-      // 4. 사용 / 필요 주입통
       const { unitPrice, fallbackExpectedTotal, fallbackUsed } = CONFIG.INJECTOR;
       const usedInj = sites.some(s => s.actInj > 0)
         ? sites.reduce((a, b) => a + b.actInj, 0)
