@@ -41,7 +41,7 @@
         <option value="nutri">2027(영양제)</option>
         <option value="removal">2027(주입통제거)</option>
       </select>
-      <input type="date" id="targetDate" value="2026-12-26" />
+      <input type="date" id="targetDate" />
       <button id="refreshBtn" type="button">새로고침</button>
     </div>
   </header>
@@ -50,7 +50,16 @@
 
   <script>
     const DASHBOARD_TITLE = "2027나무주사(DASHBOARD)";
-    let syncStatusText = "기준일 2026-12-26";
+
+    function getLocalTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    let syncStatusText = `기준일 ${getLocalTodayIso()}`;
 
     const MODULES = {
       pine: {
@@ -89,10 +98,6 @@
     function toBool(v) {
       const s = String(v ?? "").trim().toLowerCase();
       return s === "true" || s === "o" || s === "예" || s === "1";
-    }
-
-    function toBoolText(v) {
-      return toBool(v) ? "true" : "false";
     }
 
     function normalizeUrl(val) {
@@ -310,7 +315,10 @@
 
     async function render() {
       const mod = MODULES[currentMod];
-      const targetDate = document.getElementById("targetDate").value;
+      const dateInput = document.getElementById("targetDate");
+      const targetDate = dateInput.value || getLocalTodayIso();
+      if (!dateInput.value) dateInput.value = targetDate;
+
       const grid = document.getElementById("dashboardGrid");
 
       document.title = DASHBOARD_TITLE;
@@ -483,6 +491,7 @@
       `;
     }
 
+    document.getElementById("targetDate").value = getLocalTodayIso();
     document.getElementById("modSelect").addEventListener("change", (e) => {
       currentMod = e.target.value;
       render();
