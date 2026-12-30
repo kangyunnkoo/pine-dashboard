@@ -134,28 +134,25 @@
       background: var(--primary-light) !important;
     }
 
-    /* 주말(일/토) 너비 기존 4%의 1/3(1.33%) 축소 + 평일(월~금) 5등분(19.468%) */
-    .fc-scrollgrid-sync-table,
-    .fc-daygrid-body,
-    .fc-daygrid-body table,
-    .fc-col-header {
+    /* 주말(일/토) 1.33% 축소 + 평일(월~금) 19.468% 균등 분할 */
+    #calendar .fc-scrollgrid-sync-table,
+    #calendar .fc-daygrid-body table,
+    #calendar .fc-col-header {
       width: 100% !important;
       table-layout: fixed !important;
     }
-    .fc-col-header colgroup col:nth-child(1),
-    .fc-daygrid-body colgroup col:nth-child(1),
-    .fc-col-header colgroup col:nth-child(7),
-    .fc-daygrid-body colgroup col:nth-child(7) {
-      width: 1.33% !important;
+    #calendar .fc-day-sun .fc-daygrid-day-number,
+    #calendar .fc-col-header-cell.fc-day-sun { color: #dc2626; }
+    #calendar .fc-day-sat .fc-daygrid-day-number,
+    #calendar .fc-col-header-cell.fc-day-sat { color: #2563eb; }
+    #calendar .fc-day-sun .fc-daygrid-day-frame,
+    #calendar .fc-day-sat .fc-daygrid-day-frame,
+    #calendar .fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion,
+    #calendar .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      overflow: hidden;
     }
-    .fc-col-header colgroup col:nth-child(n+2):nth-child(-n+6),
-    .fc-daygrid-body colgroup col:nth-child(n+2):nth-child(-n+6) {
-      width: 19.468% !important;
-    }
-    .fc-day-sun .fc-daygrid-day-number,
-    .fc-col-header-cell.fc-day-sun { color: #dc2626; }
-    .fc-day-sat .fc-daygrid-day-number,
-    .fc-col-header-cell.fc-day-sat { color: #2563eb; }
     .fc-daygrid-day-number { font-size: 0.8rem; padding: 2px 4px !important; }
     .fc-event { font-size: 0.76rem; cursor: pointer; }
 
@@ -461,14 +458,15 @@
   }
 
   function applyWeekendColumnRatio() {
-    const cols = document.querySelectorAll("#calendar colgroup col");
-    cols.forEach(col => {
-      const idx = col.cellIndex;
-      if (idx === 0 || idx === 6) {
-        col.style.width = "1.33%";
-      } else if (idx >= 1 && idx <= 5) {
-        col.style.width = "19.468%";
-      }
+    const colgroups = document.querySelectorAll("#calendar colgroup");
+    colgroups.forEach((cg) => {
+      const cols = Array.from(cg.children).filter((el) => el.tagName === "COL");
+      if (cols.length !== 7) return;
+      cols.forEach((col, idx) => {
+        const pct = idx === 0 || idx === 6 ? "1.33%" : "19.468%";
+        col.style.setProperty("width", pct, "important");
+        col.style.minWidth = "0";
+      });
     });
   }
 
@@ -523,6 +521,11 @@
     calendar.render();
     applyWeekendColumnRatio();
     highlightSelectedDay();
+
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => requestAnimationFrame(applyWeekendColumnRatio));
+      ro.observe(el);
+    }
   }
 
   async function login() {
