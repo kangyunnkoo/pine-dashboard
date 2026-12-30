@@ -80,7 +80,7 @@
     }
     #calendar { width: 100%; }
 
-    /* 주말(일/토) 너비 1/5 비율 강제 적용 */
+    /* 주말(일/토) 너비 기존 4%의 1/3(1.33%) 축소 + 평일(월~금) 5등분(19.468%) */
     .fc-scrollgrid-sync-table,
     .fc-daygrid-body,
     .fc-daygrid-body table,
@@ -92,11 +92,11 @@
     .fc-daygrid-body colgroup col:nth-child(1),
     .fc-col-header colgroup col:nth-child(7),
     .fc-daygrid-body colgroup col:nth-child(7) {
-      width: 4% !important;
+      width: 1.33% !important;
     }
     .fc-col-header colgroup col:nth-child(n+2):nth-child(-n+6),
     .fc-daygrid-body colgroup col:nth-child(n+2):nth-child(-n+6) {
-      width: 18.4% !important;
+      width: 19.468% !important;
     }
     .fc-day-sun .fc-daygrid-day-number,
     .fc-col-header-cell.fc-day-sun { color: #dc2626; }
@@ -157,7 +157,7 @@
       .toolbar, .panel { padding: 0.5rem; }
       .filters select, .filters input { min-width: 0; width: 100%; font-size: 0.82rem; }
       .fc-toolbar { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem !important; }
-      .fc-toolbar-title { font-size: 1rem !important; }
+      .fc-toolbar-title { font-size: 0.95rem !important; }
       .fc-button { padding: 0.28rem 0.5rem !important; font-size: 0.75rem !important; }
       .fc-col-header-cell-cushion { font-size: 0.72rem; padding: 3px 1px !important; }
       .fc-daygrid-day-number { font-size: 0.7rem; padding: 1px 2px !important; }
@@ -319,7 +319,6 @@
 </div>
 
 <script>
-  // ★ 여기에 배포한 Google Apps Script 웹 앱 URL을 입력하세요.
   const API_URL = "https://script.google.com/macros/s/AKfycbyQswVQ4AOK1faoItO3zPtaSBXKqJZY2WUVpP8vtN7YibyaaJfRnmg9tiy7XdC3JjL4/exec";
 
   const STATUS_COLORS = {
@@ -338,7 +337,6 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     initCalendar();
-    // 모든 모달 창 밖(배경) 클릭 시 닫기
     document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
       backdrop.addEventListener("click", (e) => {
         if (e.target === backdrop) backdrop.classList.remove("open");
@@ -346,6 +344,25 @@
     });
     if (appPin) loadData(appPin);
   });
+
+  function formatDotDate(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    return `${y}.${m}.${d}`;
+  }
+
+  function applyWeekendColumnRatio() {
+    const cols = document.querySelectorAll("#calendar colgroup col");
+    cols.forEach(col => {
+      const idx = col.cellIndex;
+      if (idx === 0 || idx === 6) {
+        col.style.width = "1.33%";
+      } else if (idx >= 1 && idx <= 5) {
+        col.style.width = "19.468%";
+      }
+    });
+  }
 
   function initCalendar() {
     const el = document.getElementById("calendar");
@@ -359,8 +376,24 @@
         right: "dayGridMonth,dayGridWeek"
       },
       buttonText: { today: "오늘", month: "월간", week: "주간" },
-      // 날짜에 붙은 '일' 제거 (예: 30일 -> 30)
       dayCellContent: (arg) => ({ html: arg.dayNumberText.replace("일", "") }),
+      datesSet: (arg) => {
+        const titleEl = el.querySelector(".fc-toolbar-title");
+        if (titleEl) {
+          if (arg.view.type === "dayGridMonth") {
+            const base = arg.view.currentStart;
+            const y = base.getFullYear();
+            const m = String(base.getMonth() + 1).padStart(2, "0");
+            titleEl.textContent = `${y}.${m}`;
+          } else if (arg.view.type === "dayGridWeek") {
+            const start = new Date(arg.start);
+            const end = new Date(arg.end);
+            end.setDate(end.getDate() - 1);
+            titleEl.textContent = `${formatDotDate(start)}~${formatDotDate(end)}`;
+          }
+        }
+        requestAnimationFrame(applyWeekendColumnRatio);
+      },
       eventClick: (info) => {
         const item = allSchedules.find(s => s.id === info.event.id);
         if (item) openModal(item);
@@ -368,6 +401,7 @@
       dateClick: (info) => openModal(null, info.dateStr)
     });
     calendar.render();
+    applyWeekendColumnRatio();
   }
 
   async function login() {
@@ -481,6 +515,7 @@
         color: STATUS_COLORS[item.status] || "#1f5c3a"
       });
     });
+    applyWeekendColumnRatio();
   }
 
   function openModal(item = null, presetDate = "") {
