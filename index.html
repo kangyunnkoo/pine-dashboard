@@ -15,6 +15,8 @@
       --muted: #6b7280;
       --border: #d1d5db;
       --danger: #dc2626;
+      --wk-pct: 14.2857%;
+      --wd-pct: 14.2857%;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
@@ -116,20 +118,34 @@
 
     .fc-daygrid-day.selected-day { background: var(--primary-light) !important; }
 
+    /* FullCalendar 6 주말 너비 조정 (CSS 변수 + 테이블 고정) */
     #calendar .fc-scrollgrid-sync-table,
     #calendar .fc-daygrid-body table,
     #calendar .fc-col-header table {
       width: 100% !important;
       table-layout: fixed !important;
     }
+    #calendar.weekend-custom .fc-col-header-cell.fc-day-sun,
+    #calendar.weekend-custom .fc-col-header-cell.fc-day-sat,
+    #calendar.weekend-custom .fc-daygrid-day.fc-day-sun,
+    #calendar.weekend-custom .fc-daygrid-day.fc-day-sat {
+      width: var(--wk-pct) !important;
+      min-width: 0 !important;
+      max-width: var(--wk-pct) !important;
+    }
+    #calendar.weekend-custom .fc-col-header-cell:not(.fc-day-sun):not(.fc-day-sat),
+    #calendar.weekend-custom .fc-daygrid-day:not(.fc-day-sun):not(.fc-day-sat) {
+      width: var(--wd-pct) !important;
+      min-width: 0 !important;
+    }
     #calendar .fc-day-sun .fc-daygrid-day-number,
     #calendar .fc-col-header-cell.fc-day-sun { color: #dc2626; }
     #calendar .fc-day-sat .fc-daygrid-day-number,
     #calendar .fc-col-header-cell.fc-day-sat { color: #2563eb; }
-    #calendar.weekend-narrow .fc-day-sun .fc-daygrid-day-frame,
-    #calendar.weekend-narrow .fc-day-sat .fc-daygrid-day-frame,
-    #calendar.weekend-narrow .fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion,
-    #calendar.weekend-narrow .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion {
+    #calendar.weekend-custom .fc-day-sun .fc-daygrid-day-frame,
+    #calendar.weekend-custom .fc-day-sat .fc-daygrid-day-frame,
+    #calendar.weekend-custom .fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion,
+    #calendar.weekend-custom .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion {
       padding-left: 0 !important;
       padding-right: 0 !important;
       overflow: hidden;
@@ -543,25 +559,46 @@
   function applyWeekendColumnRatio() {
     const el = document.getElementById("calendar");
     if (calendarSettings.hideWeekends) {
-      el.classList.remove("weekend-narrow");
+      el.classList.remove("weekend-custom");
+      el.style.removeProperty("--wk-pct");
+      el.style.removeProperty("--wd-pct");
       return;
     }
 
     const ratio = Number(calendarSettings.weekendRatio) || 1;
-    const isNarrow = ratio < 0.99;
-    el.classList.toggle("weekend-narrow", isNarrow);
+    const isCustom = ratio < 0.99;
+    el.classList.toggle("weekend-custom", isCustom);
 
-    const weekendPct = (100 * ratio) / (5 + 2 * ratio);
-    const weekdayPct = 100 / (5 + 2 * ratio);
+    const wkPct = (100 * ratio) / (5 + 2 * ratio);
+    const wdPct = 100 / (5 + 2 * ratio);
+    el.style.setProperty("--wk-pct", `${wkPct}%`);
+    el.style.setProperty("--wd-pct", `${wdPct}%`);
 
-    const colgroups = el.querySelectorAll("colgroup");
-    colgroups.forEach((cg) => {
-      const cols = Array.from(cg.children).filter((node) => node.tagName === "COL");
-      if (cols.length !== 7) return;
-      cols.forEach((col, idx) => {
-        const pct = (idx === 0 || idx === 6) ? weekendPct : weekdayPct;
-        col.style.setProperty("width", `${pct}%`, "important");
-        col.style.minWidth = "0";
+    // 헤더/본문 테이블의 colgroup과 th/td 폭을 함께 동기화
+    const syncTables = el.querySelectorAll(".fc-scrollgrid-sync-table, .fc-col-header table");
+    syncTables.forEach((tbl) => {
+      const cols = Array.from(tbl.querySelectorAll("colgroup > col"));
+      if (cols.length === 7) {
+        cols.forEach((col, idx) => {
+          const pct = (idx === 0 || idx === 6) ? wkPct : wdPct;
+          col.style.setProperty("width", `${pct}%`, "important");
+        });
+      }
+      const headerRow = tbl.querySelector("thead tr");
+      if (headerRow && headerRow.children.length === 7) {
+        Array.from(headerRow.children).forEach((th, idx) => {
+          const pct = (idx === 0 || idx === 6) ? wkPct : wdPct;
+          th.style.setProperty("width", `${pct}%`, "important");
+        });
+      }
+      const bodyRows = tbl.querySelectorAll("tbody tr");
+      bodyRows.forEach((tr) => {
+        if (tr.children.length === 7) {
+          Array.from(tr.children).forEach((td, idx) => {
+            const pct = (idx === 0 || idx === 6) ? wkPct : wdPct;
+            td.style.setProperty("width", `${pct}%`, "important");
+          });
+        }
       });
     });
   }
@@ -601,6 +638,7 @@
           applyWeekendColumnRatio();
           highlightSelectedDay();
         });
+        setTimeout(applyWeekendColumnRatio, 80);
       },
       eventClick: (info) => {
         const item = allSchedules.find(s => s.id === info.event.id);
@@ -619,6 +657,7 @@
     calendar.render();
     applyWeekendColumnRatio();
     highlightSelectedDay();
+    setTimeout(applyWeekendColumnRatio, 80);
 
     if (window.ResizeObserver) {
       if (el._ro) el._ro.disconnect();
