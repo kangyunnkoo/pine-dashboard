@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>나무병원팀 일정관리</title>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+  <style>
+    :root {
+      --primary: #1f5c3a;
+      --primary-light: #e8f3ed;
+      --bg: #f5f7f6;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+
+    /* 로그인 화면 */
+    #loginOverlay {
+      position: fixed; inset: 0; background: var(--bg);
+      display: flex; align-items: center; justify-content: center; z-index: 9999;
+    }
+    .login-box {
+      background: var(--card); padding: 2rem; border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08); width: 90%; max-width: 360px; text-align: center;
+    }
+    .login-box h2 { margin: 0 0 0.5rem; color: var(--primary); }
+    .login-box p { margin: 0 0 1.2rem; color: var(--muted); font-size: 0.9rem; }
+    .login-box input {
+      width: 100%; padding: 0.75rem; font-size: 1rem; border: 1px solid var(--border);
+      border-radius: 8px; text-align: center; margin-bottom: 0.8rem;
+    }
+
+    /* 상단 헤더 */
+    header {
+      background: var(--primary); color: #fff; padding: 0.9rem 1.2rem;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .btn {
+      border: none; border-radius: 8px; padding: 0.55rem 0.95rem;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: opacity .15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-white { background: #fff; color: var(--primary); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    /* 컨트롤 바 */
+    main { max-width: 1200px; margin: 1rem auto; padding: 0 1rem 3rem; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: center;
+      background: var(--card); padding: 0.8rem; border-radius: 12px; margin-bottom: 1rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    .tabs { display: flex; gap: 0.4rem; }
+    .tab-btn {
+      padding: 0.5rem 0.9rem; border-radius: 8px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer; font-weight: 600; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .filters select, .filters input {
+      padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem;
+    }
+
+    /* 캘린더 & 리스트 카드 */
+    .panel {
+      background: var(--card); padding: 1rem; border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+    #calendar { min-height: 600px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 720px; }
+    th, td { padding: 0.7rem 0.6rem; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 600; white-space: nowrap; }
+    tr:hover { background: #f3f7f5; cursor: pointer; }
+    tr.status-cancel { opacity: 0.55; text-decoration: line-through; }
+
+    /* 상태 배지 */
+    .badge {
+      display: inline-block; padding: 0.2rem 0.5rem; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; color: #fff;
+    }
+    .st-접수 { background: #6b7280; }
+    .st-일정확정 { background: #2563eb; }
+    .st-작업중 { background: #d97706; }
+    .st-완료 { background: #16a34a; }
+    .st-보류 { background: #7c3aed; }
+    .st-취소 { background: #dc2626; }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: center; justify-content: center; z-index: 1000; padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card); border-radius: 14px; width: 100%; max-width: 560px;
+      max-height: 92vh; overflow-y: auto; padding: 1.4rem;
+    }
+    .modal h3 { margin: 0 0 1rem; color: var(--primary); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    .form-group { margin-bottom: 0.9rem; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 0.6rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem;
+    }
+    .form-group textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+    .doctor-checks {
+      display: flex; flex-wrap: wrap; gap: 0.45rem;
+      padding: 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: #fafafa;
+    }
+    .doctor-chip {
+      display: flex; align-items: center; gap: 0.35rem;
+      background: #fff; border: 1px solid var(--border); padding: 0.3rem 0.6rem;
+      border-radius: 999px; font-size: 0.85rem; cursor: pointer;
+    }
+    .cat-list { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.6rem; }
+    .cat-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.55rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 8px;
+    }
+    .cat-item.inactive { opacity: 0.6; background: #f9fafb; }
+    .modal-footer {
+      display: flex; justify-content: space-between; align-items: center; margin-top: 1.2rem; gap: 0.5rem;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 600px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- 공통 비밀번호 로그인 화면 -->
+<div id="loginOverlay">
+  <div class="login-box">
+    <h2>🌳 나무병원팀 일정관리</h2>
+    <p>팀 공통 비밀번호를 입력해 주세요.</p>
+    <input type="password" id="pinInput" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') login()" />
+    <button class="btn btn-primary" style="width:100%;" onclick="login()">입장하기</button>
+    <p id="loginError" style="color:#dc2626; margin-top:0.7rem; font-size:0.85rem;"></p>
+  </div>
+</div>
+
+<!-- 헤더 -->
+<header>
+  <h1>🌳 나무병원팀 일정관리</h1>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <button class="btn btn-white" onclick="openModal()">+ 새 일정 등록</button>
+    <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openCategoryModal()">업무구분 관리</button>
+    <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="logout()">잠금</button>
+  </div>
+</header>
+
+<main>
+  <!-- 탭 & 필터 -->
+  <div class="toolbar">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabCalendar" onclick="switchView('calendar')">📅 캘린더 보기</button>
+      <button class="tab-btn" id="tabList" onclick="switchView('list')">📋 리스트 보기</button>
+    </div>
+    <div class="filters">
+      <select id="filterCategory" onchange="renderAll()">
+        <option value="">전체 업무구분</option>
+      </select>
+      <select id="filterStatus" onchange="renderAll()">
+        <option value="">전체 진행상태</option>
+        <option>접수</option><option>일정확정</option><option>작업중</option>
+        <option>완료</option><option>보류</option><option>취소</option>
+      </select>
+      <input type="text" id="filterSearch" placeholder="현장명 / 담당자 검색" oninput="renderAll()" />
+    </div>
+  </div>
+
+  <!-- 캘린더 뷰 -->
+  <div class="panel" id="calendarView">
+    <div id="calendar"></div>
+  </div>
+
+  <!-- 리스트 뷰 -->
+  <div class="panel hidden" id="listView">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>작업일자</th>
+            <th>업무구분</th>
+            <th>현장명</th>
+            <th>진행상태</th>
+            <th>담당나무의사</th>
+            <th>필요장비 및 자재</th>
+            <th>메모</th>
+          </tr>
+        </thead>
+        <tbody id="listBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- 일정 입력 / 수정 모달 -->
+<div class="modal-backdrop" id="scheduleModal">
+  <div class="modal">
+    <h3 id="modalTitle">새 일정 등록</h3>
+    <input type="hidden" id="editId" />
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>업무구분 *</label>
+        <select id="fCategory"></select>
+      </div>
+      <div class="form-group">
+        <label>진행상태 *</label>
+        <select id="fStatus">
+          <option>접수</option><option>일정확정</option><option>작업중</option>
+          <option>완료</option><option>보류</option><option>취소</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>현장명 (검색 및 선택) *</label>
+      <input type="text" id="fSite" list="siteDatalist" placeholder="현장명을 입력하거나 목록에서 선택하세요" />
+      <datalist id="siteDatalist"></datalist>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>시작일 *</label>
+        <input type="date" id="fStartDate" />
+      </div>
+      <div class="form-group">
+        <label>종료일 (선택)</label>
+        <input type="date" id="fEndDate" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>담당나무의사 (다중 선택 가능)</label>
+      <div class="doctor-checks" id="doctorCheckboxes"></div>
+    </div>
+
+    <div class="form-group">
+      <label>필요장비 및 자재</label>
+      <textarea id="fEquipment" placeholder="투입할 장비, 차량, 약제 및 자재 내역을 자유롭게 입력하세요."></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>메모</label>
+      <textarea id="fMemo" placeholder="현장 특이사항, 연락처, 작업 유의사항 등을 입력하세요."></textarea>
+    </div>
+
+    <div class="modal-footer">
+      <div>
+        <button class="btn btn-danger hidden" id="btnCancelSchedule" onclick="cancelSchedule()">일정 취소(삭제)</button>
+      </div>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-outline" onclick="closeModal()">닫기</button>
+        <button class="btn btn-primary" onclick="saveSchedule()">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 업무구분 관리 모달 -->
+<div class="modal-backdrop" id="categoryModal">
+  <div class="modal">
+    <h3>업무구분 관리 (시트 연동)</h3>
+    <p style="margin:0 0 0.8rem; color:var(--muted); font-size:0.85rem;">
+      비활성화(숨김)해도 기존 일정의 과거 이력은 유지됩니다.
+    </p>
+    <div style="display:flex; gap:0.5rem;">
+      <input type="text" id="newCategoryInput" placeholder="새 업무구분명 입력 (예: 토양개량)"
+             style="flex:1; padding:0.55rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
+             onkeydown="if(event.key==='Enter') addCategory()" />
+      <button class="btn btn-primary" onclick="addCategory()">추가</button>
+    </div>
+    <div class="cat-list" id="categoryList"></div>
+    <div class="modal-footer" style="justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeCategoryModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ★ 여기에 배포한 Google Apps Script 웹 앱 URL을 입력하세요.
+  const API_URL = "https://script.google.com/macros/s/AKfycbyKpN-o0h-nPNLLlyyO3NxAptk6UKoO3AFuNL6uFH7XEOLL4EFiS__jfhO5AL-1JvlG/exec";
+
+  const STATUS_COLORS = {
+    "접수": "#6b7280", "일정확정": "#2563eb", "작업중": "#d97706",
+    "완료": "#16a34a", "보류": "#7c3aed", "취소": "#dc2626"
+  };
+
+  let appPin = sessionStorage.getItem("tree_pin") || "";
+  let allSchedules = [];
+  let siteList = [];
+  let doctorList = [];
+  let categoriesMeta = [];
+  let activeCategories = [];
+  let allCategories = [];
+  let calendar = null;
+
+  window.addEventListener("DOMContentLoaded", () => {
+    initCalendar();
+    if (appPin) loadData(appPin);
+  });
+
+  function initCalendar() {
+    const el = document.getElementById("calendar");
+    calendar = new FullCalendar.Calendar(el, {
+      locale: "ko",
+      initialView: "dayGridMonth",
+      headerToolbar: {
+        left: "prev,next today",
+        center: "title",
+        right: "dayGridMonth,dayGridWeek"
+      },
+      buttonText: { today: "오늘", month: "월간", week: "주간" },
+      eventClick: (info) => {
+        const item = allSchedules.find(s => s.id === info.event.id);
+        if (item) openModal(item);
+      },
+      dateClick: (info) => openModal(null, info.dateStr)
+    });
+    calendar.render();
+  }
+
+  async function login() {
+    const pin = document.getElementById("pinInput").value.trim();
+    if (!pin) return;
+    document.getElementById("loginError").textContent = "확인 중...";
+    const ok = await loadData(pin);
+    if (ok) {
+      appPin = pin;
+      sessionStorage.setItem("tree_pin", pin);
+    }
+  }
+
+  function logout() {
+    sessionStorage.removeItem("tree_pin");
+    appPin = "";
+    document.getElementById("pinInput").value = "";
+    document.getElementById("loginError").textContent = "";
+    document.getElementById("loginOverlay").classList.remove("hidden");
+  }
+
+  async function loadData(pin) {
+    try {
+      const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
+      const json = await res.json();
+      if (!json.ok) {
+        document.getElementById("loginError").textContent = json.error || "접속 실패";
+        return false;
+      }
+      allSchedules = json.schedules || [];
+      siteList = json.sites || [];
+      doctorList = json.doctors || [];
+      categoriesMeta = json.categories || [];
+      activeCategories = json.activeCategories || [];
+      allCategories = json.allCategories || [];
+
+      document.getElementById("loginOverlay").classList.add("hidden");
+      populateMasters();
+      renderCategoryModalList();
+      renderAll();
+      return true;
+    } catch (e) {
+      document.getElementById("loginError").textContent = "서버 연결 실패: API_URL을 확인하세요.";
+      return false;
+    }
+  }
+
+  function populateMasters() {
+    // 상단 필터(과거 이력 포함)
+    const filterSel = document.getElementById("filterCategory");
+    const prevFilter = filterSel.value;
+    filterSel.innerHTML = `<option value="">전체 업무구분</option>` +
+      allCategories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    if (allCategories.includes(prevFilter)) filterSel.value = prevFilter;
+
+    // 현장명 자동완성
+    const dl = document.getElementById("siteDatalist");
+    dl.innerHTML = siteList.map(s => `<option value="${escapeHtml(s)}"></option>`).join("");
+
+    // 담당나무의사 다중 체크박스
+    const box = document.getElementById("doctorCheckboxes");
+    if (doctorList.length === 0) {
+      box.innerHTML = `<span style="color:#6b7280; font-size:0.85rem;">스프레드시트의 '나무의사_목록' 시트에 이름을 추가해 주세요.</span>`;
+    } else {
+      box.innerHTML = doctorList.map(d => `
+        <label class="doctor-chip">
+          <input type="checkbox" value="${escapeHtml(d)}" class="doc-check" /> ${escapeHtml(d)}
+        </label>
+      `).join("");
+    }
+  }
+
+  function populateCategorySelect(currentValue = "") {
+    const sel = document.getElementById("fCategory");
+    const options = [...activeCategories];
+    // 기존 일정이 비활성화된 업무구분을 갖고 있다면 수정 시 유지되도록 포함
+    if (currentValue && !options.includes(currentValue)) {
+      options.unshift(currentValue);
+    }
+    sel.innerHTML = options.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    if (currentValue) sel.value = currentValue;
+  }
+
+  function getFilteredSchedules() {
+    const cat = document.getElementById("filterCategory").value;
+    const st = document.getElementById("filterStatus").value;
+    const q = document.getElementById("filterSearch").value.trim().toLowerCase();
+
+    return allSchedules.filter(item => {
+      if (cat && item.category !== cat) return false;
+      if (st && item.status !== st) return false;
+      if (q) {
+        const target = `${item.site} ${item.doctors} ${item.equipment} ${item.memo}`.toLowerCase();
+        if (!target.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderAll() {
+    const filtered = getFilteredSchedules();
+
+    calendar.removeAllEvents();
+    filtered.forEach(item => {
+      let end = item.endDate || "";
+      if (end && end >= item.startDate) {
+        const d = new Date(end + "T00:00:00");
+        d.setDate(d.getDate() + 1);
+        end = d.toISOString().slice(0, 10);
+      }
+      calendar.addEvent({
+        id: item.id,
+        title: `[${item.category}] ${item.site}` + (item.doctors ? ` (${item.doctors})` : ""),
+        start: item.startDate,
+        end: end || undefined,
+        allDay: true,
+        color: STATUS_COLORS[item.status] || "#1f5c3a"
+      });
+    });
+
+    const tbody = document.getElementById("listBody");
+    const sorted = [...filtered].sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
+    tbody.innerHTML = sorted.map(item => `
+      <tr class="${item.status === '취소' ? 'status-cancel' : ''}" onclick='openModalById("${item.id}")'>
+        <td style="white-space:nowrap;">${item.startDate}${item.endDate ? ` ~<br>${item.endDate}` : ""}</td>
+        <td>${escapeHtml(item.category)}</td>
+        <td><strong>${escapeHtml(item.site)}</strong></td>
+        <td><span class="badge st-${item.status}">${escapeHtml(item.status)}</span></td>
+        <td>${escapeHtml(item.doctors)}</td>
+        <td style="white-space:pre-line; max-width:220px;">${escapeHtml(item.equipment)}</td>
+        <td style="white-space:pre-line; max-width:220px;">${escapeHtml(item.memo)}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="7" style="text-align:center; color:#6b7280; padding:2rem;">표시할 일정이 없습니다.</td></tr>`;
+  }
+
+  function switchView(view) {
+    const isCal = view === "calendar";
+    document.getElementById("calendarView").classList.toggle("hidden", !isCal);
+    document.getElementById("listView").classList.toggle("hidden", isCal);
+    document.getElementById("tabCalendar").classList.toggle("active", isCal);
+    document.getElementById("tabList").classList.toggle("active", !isCal);
+    if (isCal) calendar.updateSize();
+  }
+
+  function openModalById(id) {
+    const item = allSchedules.find(s => s.id === id);
+    if (item) openModal(item);
+  }
+
+  function openModal(item = null, presetDate = "") {
+    document.getElementById("editId").value = item ? item.id : "";
+    document.getElementById("modalTitle").textContent = item ? "일정 수정" : "새 일정 등록";
+    populateCategorySelect(item ? item.category : "");
+    document.getElementById("fStatus").value = item ? item.status : "접수";
+    document.getElementById("fSite").value = item ? item.site : "";
+    document.getElementById("fStartDate").value = item ? item.startDate : presetDate;
+    document.getElementById("fEndDate").value = item ? item.endDate : "";
+    document.getElementById("fEquipment").value = item ? item.equipment : "";
+    document.getElementById("fMemo").value = item ? item.memo : "";
+
+    const selectedDocs = item && item.doctors ? item.doctors.split(",").map(s => s.trim()) : [];
+    document.querySelectorAll(".doc-check").forEach(cb => {
+      cb.checked = selectedDocs.includes(cb.value);
+    });
+
+    document.getElementById("btnCancelSchedule").classList.toggle("hidden", !item || item.status === "취소");
+    document.getElementById("scheduleModal").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("scheduleModal").classList.remove("open");
+  }
+
+  async function saveSchedule() {
+    const id = document.getElementById("editId").value;
+    const site = document.getElementById("fSite").value.trim();
+    const startDate = document.getElementById("fStartDate").value;
+    const endDate = document.getElementById("fEndDate").value;
+
+    if (!site || !startDate) {
+      alert("현장명과 시작일은 필수 입력 항목입니다.");
+      return;
+    }
+    if (endDate && endDate < startDate) {
+      alert("종료일은 시작일보다 빠를 수 없습니다.");
+      return;
+    }
+
+    const doctors = Array.from(document.querySelectorAll(".doc-check:checked")).map(cb => cb.value).join(", ");
+    const data = {
+      id,
+      category: document.getElementById("fCategory").value,
+      status: document.getElementById("fStatus").value,
+      site,
+      startDate,
+      endDate,
+      doctors,
+      equipment: document.getElementById("fEquipment").value,
+      memo: document.getElementById("fMemo").value
+    };
+
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ pin: appPin, action: id ? "update" : "create", data })
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      alert(json.error || "저장 실패");
+      return;
+    }
+    closeModal();
+    await loadData(appPin);
+  }
+
+  async function cancelSchedule() {
+    const id = document.getElementById("editId").value;
+    if (!id) return;
+    if (!confirm("이 일정을 '취소' 상태로 변경하여 이력을 남기시겠습니까?")) return;
+
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ pin: appPin, action: "cancel", data: { id } })
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      alert(json.error || "취소 처리 실패");
+      return;
+    }
+    closeModal();
+    await loadData(appPin);
+  }
+
+  /* 업무구분 관리 */
+  function openCategoryModal() {
+    renderCategoryModalList();
+    document.getElementById("categoryModal").classList.add("open");
+  }
+
+  function closeCategoryModal() {
+    document.getElementById("categoryModal").classList.remove("open");
+  }
+
+  function renderCategoryModalList() {
+    const container = document.getElementById("categoryList");
+    if (!categoriesMeta.length) {
+      container.innerHTML = `<p style="color:var(--muted); font-size:0.85rem;">등록된 업무구분이 없습니다.</p>`;
+      return;
+    }
+    container.innerHTML = categoriesMeta.map(c => `
+      <div class="cat-item ${c.active === 'N' ? 'inactive' : ''}">
+        <div>
+          <strong>${escapeHtml(c.name)}</strong>
+          <span style="margin-left:0.4rem; font-size:0.78rem; color:${c.active === 'Y' ? '#16a34a' : '#6b7280'};">
+            ${c.active === 'Y' ? '사용중' : '숨김'}
+          </span>
+        </div>
+        <button class="btn btn-sm btn-outline" onclick="toggleCategory('${escapeJs(c.name)}', '${c.active === 'Y' ? 'N' : 'Y'}')">
+          ${c.active === 'Y' ? '숨기기' : '사용하기'}
+        </button>
+      </div>
+    `).join("");
+  }
+
+  async function addCategory() {
+    const input = document.getElementById("newCategoryInput");
+    const name = input.value.trim();
+    if (!name) return;
+
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ pin: appPin, action: "addCategory", data: { name } })
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      alert(json.error || "추가 실패");
+      return;
+    }
+    input.value = "";
+    await loadData(appPin);
+  }
+
+  async function toggleCategory(name, nextActive) {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ pin: appPin, action: "toggleCategory", data: { name, active: nextActive } })
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      alert(json.error || "변경 실패");
+      return;
+    }
+    await loadData(appPin);
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  function escapeJs(str) {
+    return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  }
+</script>
+</body>
+</html>
