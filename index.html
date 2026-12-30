@@ -36,9 +36,7 @@
     }
 
     /* 상단 헤더 */
-    header {
-      background: var(--primary); color: #fff; padding: 0.85rem 1rem;
-    }
+    header { background: var(--primary); color: #fff; padding: 0.85rem 1rem; }
     .header-inner {
       max-width: 1200px; margin: 0 auto;
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;
@@ -57,7 +55,6 @@
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
     .btn-danger { background: var(--danger); color: #fff; }
 
-    /* 메인 컨테이너 (상단 필터 + 일자별 일정판 + 캘린더 너비 완전 통일) */
     main { max-width: 1200px; width: 100%; margin: 0.8rem auto; padding: 0 0.75rem 2.5rem; }
     .toolbar {
       display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
@@ -65,9 +62,7 @@
       border-bottom: 1px solid #e5e7eb;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     }
-    .filters {
-      display: flex; flex-wrap: wrap; gap: 0.45rem; width: 100%;
-    }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.45rem; width: 100%; }
     .filters select, .filters input {
       padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 8px;
       font-size: 0.85rem; flex: 1; min-width: 120px;
@@ -85,9 +80,7 @@
     }
     .day-nav { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
     .day-title { font-size: 0.98rem; font-weight: 700; color: var(--primary); margin: 0 0.25rem; }
-    .day-items {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem;
-    }
+    .day-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem; }
     .day-card {
       border: 1px solid #e5e7eb; border-left: 4px solid var(--primary);
       border-radius: 8px; padding: 0.55rem 0.7rem; background: #fafcfb;
@@ -95,22 +88,15 @@
     }
     .day-card:hover { background: var(--primary-light); }
     .day-card.status-cancel { opacity: 0.6; }
-    .day-card-top {
-      display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;
-      margin-bottom: 0.25rem;
-    }
+    .day-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; }
     .day-card-site { font-weight: 700; font-size: 0.9rem; }
     .day-card-meta { font-size: 0.78rem; color: var(--muted); }
     .day-card-note {
       font-size: 0.78rem; color: var(--text); margin-top: 0.3rem;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .day-empty {
-      padding: 0.75rem; text-align: center; color: var(--muted);
-      font-size: 0.85rem; background: #f9fafb; border-radius: 8px;
-    }
+    .day-empty { padding: 0.75rem; text-align: center; color: var(--muted); font-size: 0.85rem; background: #f9fafb; border-radius: 8px; }
 
-    /* 상태 배지 */
     .badge {
       display: inline-block; padding: 0.16rem 0.48rem; border-radius: 999px;
       font-size: 0.72rem; font-weight: 600; color: #fff; white-space: nowrap;
@@ -122,24 +108,32 @@
     .st-보류 { background: #7c3aed; }
     .st-취소 { background: #dc2626; }
 
-    /* 캘린더 패널 */
     .panel {
       background: var(--card); padding: 0.75rem; border-radius: 0 0 12px 12px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04); width: 100%; overflow: hidden;
     }
     #calendar { width: 100%; }
 
-    /* 선택된 날짜 하이라이트 */
-    .fc-daygrid-day.selected-day {
-      background: var(--primary-light) !important;
-    }
+    .fc-daygrid-day.selected-day { background: var(--primary-light) !important; }
 
-    /* 주말(일/토) 1.33% 축소 + 평일(월~금) 19.468% 균등 분할 */
+    /* 핵심: FullCalendar 6 테이블 열 폭 강제 제어 (일/토 3.5%씩, 월~금 18.6%씩) */
     #calendar .fc-scrollgrid-sync-table,
     #calendar .fc-daygrid-body table,
-    #calendar .fc-col-header {
+    #calendar .fc-col-header table {
       width: 100% !important;
       table-layout: fixed !important;
+    }
+    #calendar .fc-col-header-cell.fc-day-sun,
+    #calendar .fc-col-header-cell.fc-day-sat,
+    #calendar .fc-daygrid-day.fc-day-sun,
+    #calendar .fc-daygrid-day.fc-day-sat {
+      width: 3.5% !important;
+      min-width: 0 !important;
+    }
+    #calendar .fc-col-header-cell:not(.fc-day-sun):not(.fc-day-sat),
+    #calendar .fc-daygrid-day:not(.fc-day-sun):not(.fc-day-sat) {
+      width: 18.6% !important;
+      min-width: 0 !important;
     }
     #calendar .fc-day-sun .fc-daygrid-day-number,
     #calendar .fc-col-header-cell.fc-day-sun { color: #dc2626; }
@@ -175,7 +169,6 @@
     }
     .form-group textarea { min-height: 56px; height: 56px; resize: vertical; line-height: 1.35; }
 
-    /* 담당 나무의사 (최대 3명 기준, 콤팩트 배치) */
     .doctor-checks {
       display: flex; flex-wrap: nowrap; gap: 0.35rem; overflow-x: auto;
       padding: 0.3rem 0.45rem; border: 1px solid var(--border); border-radius: 8px; background: #fafafa;
@@ -193,12 +186,9 @@
       padding: 0.5rem 0.7rem; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 0.88rem;
     }
     .manage-item.inactive { opacity: 0.6; background: #f9fafb; }
-    .modal-footer {
-      display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; gap: 0.5rem;
-    }
+    .modal-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; gap: 0.5rem; }
     .hidden { display: none !important; }
 
-    /* 모바일 화면 통일 및 최적화 */
     @media (max-width: 640px) {
       header { padding: 0.7rem 0.75rem; }
       header h1 { font-size: 1.05rem; }
@@ -210,8 +200,8 @@
       .fc-toolbar { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem !important; }
       .fc-toolbar-title { font-size: 0.95rem !important; }
       .fc-button { padding: 0.28rem 0.5rem !important; font-size: 0.75rem !important; }
-      .fc-col-header-cell-cushion { font-size: 0.72rem; padding: 3px 1px !important; }
-      .fc-daygrid-day-number { font-size: 0.7rem; padding: 1px 2px !important; }
+      .fc-col-header-cell-cushion { font-size: 0.7rem; padding: 3px 1px !important; }
+      .fc-daygrid-day-number { font-size: 0.68rem; padding: 1px 2px !important; }
       .fc-event { font-size: 0.68rem; padding: 0 2px; }
       .form-row { grid-template-columns: 1fr; gap: 0; }
     }
@@ -219,7 +209,6 @@
 </head>
 <body>
 
-<!-- 공통 비밀번호 로그인 화면 -->
 <div id="loginOverlay">
   <div class="login-box">
     <h2>🌳 나무병원팀 일정관리</h2>
@@ -230,7 +219,6 @@
   </div>
 </div>
 
-<!-- 헤더 -->
 <header>
   <div class="header-inner">
     <h1>🌳 나무병원팀 일정관리</h1>
@@ -244,7 +232,6 @@
 </header>
 
 <main>
-  <!-- 필터 바 -->
   <div class="toolbar">
     <div class="filters">
       <select id="filterCategory" onchange="renderCalendar()">
@@ -259,7 +246,6 @@
     </div>
   </div>
 
-  <!-- 캘린더 위쪽 일자별 일정판 -->
   <section class="day-board" aria-label="일자별 일정판">
     <div class="day-board-header">
       <div class="day-nav">
@@ -273,18 +259,15 @@
     <div class="day-items" id="dayBoardItems"></div>
   </section>
 
-  <!-- 캘린더 뷰 (단일 뷰) -->
   <div class="panel">
     <div id="calendar"></div>
   </div>
 </main>
 
-<!-- 일정 입력 / 수정 모달 -->
 <div class="modal-backdrop" id="scheduleModal">
   <div class="modal">
     <h3 id="modalTitle">새 일정 등록</h3>
     <input type="hidden" id="editId" />
-
     <div class="form-row">
       <div class="form-group">
         <label>업무구분 *</label>
@@ -298,13 +281,11 @@
         </select>
       </div>
     </div>
-
     <div class="form-group">
       <label>현장명 (검색 및 선택) *</label>
       <input type="text" id="fSite" list="siteDatalist" placeholder="현장명을 입력하거나 목록에서 선택하세요" />
       <datalist id="siteDatalist"></datalist>
     </div>
-
     <div class="form-row">
       <div class="form-group">
         <label>시작일 *</label>
@@ -315,22 +296,18 @@
         <input type="date" id="fEndDate" />
       </div>
     </div>
-
     <div class="form-group">
       <label>담당나무의사 (다중 선택)</label>
       <div class="doctor-checks" id="doctorCheckboxes"></div>
     </div>
-
     <div class="form-group">
       <label>필요장비 및 자재</label>
       <textarea id="fEquipment" placeholder="장비, 차량, 약제 및 자재 입력"></textarea>
     </div>
-
     <div class="form-group">
       <label>메모</label>
       <textarea id="fMemo" placeholder="현장 특이사항, 연락처 등 입력"></textarea>
     </div>
-
     <div class="modal-footer">
       <div>
         <button class="btn btn-danger hidden" id="btnCancelSchedule" onclick="cancelSchedule()">일정 취소(삭제)</button>
@@ -343,7 +320,6 @@
   </div>
 </div>
 
-<!-- 현장명 관리 모달 -->
 <div class="modal-backdrop" id="siteModal">
   <div class="modal">
     <h3>현장명 관리 (시트 연동)</h3>
@@ -363,7 +339,6 @@
   </div>
 </div>
 
-<!-- 업무구분 관리 모달 -->
 <div class="modal-backdrop" id="categoryModal">
   <div class="modal">
     <h3>업무구분 관리 (시트 연동)</h3>
@@ -463,7 +438,7 @@
       const cols = Array.from(cg.children).filter((el) => el.tagName === "COL");
       if (cols.length !== 7) return;
       cols.forEach((col, idx) => {
-        const pct = idx === 0 || idx === 6 ? "1.33%" : "19.468%";
+        const pct = (idx === 0 || idx === 6) ? "3.5%" : "18.6%";
         col.style.setProperty("width", pct, "important");
         col.style.minWidth = "0";
       });
@@ -706,9 +681,7 @@
     document.getElementById("scheduleModal").classList.add("open");
   }
 
-  function closeModal() {
-    document.getElementById("scheduleModal").classList.remove("open");
-  }
+  function closeModal() { document.getElementById("scheduleModal").classList.remove("open"); }
 
   async function saveSchedule() {
     const id = document.getElementById("editId").value;
@@ -716,24 +689,15 @@
     const startDate = document.getElementById("fStartDate").value;
     const endDate = document.getElementById("fEndDate").value;
 
-    if (!site || !startDate) {
-      alert("현장명과 시작일은 필수 입력 항목입니다.");
-      return;
-    }
-    if (endDate && endDate < startDate) {
-      alert("종료일은 시작일보다 빠를 수 없습니다.");
-      return;
-    }
+    if (!site || !startDate) { alert("현장명과 시작일은 필수 입력 항목입니다."); return; }
+    if (endDate && endDate < startDate) { alert("종료일은 시작일보다 빠를 수 없습니다."); return; }
 
     const doctors = Array.from(document.querySelectorAll(".doc-check:checked")).map(cb => cb.value).join(", ");
     const data = {
       id,
       category: document.getElementById("fCategory").value,
       status: document.getElementById("fStatus").value,
-      site,
-      startDate,
-      endDate,
-      doctors,
+      site, startDate, endDate, doctors,
       equipment: document.getElementById("fEquipment").value,
       memo: document.getElementById("fMemo").value
     };
@@ -743,10 +707,7 @@
       body: JSON.stringify({ pin: appPin, action: id ? "update" : "create", data })
     });
     const json = await res.json();
-    if (!json.ok) {
-      alert(json.error || "저장 실패");
-      return;
-    }
+    if (!json.ok) { alert(json.error || "저장 실패"); return; }
     selectedDate = startDate;
     closeModal();
     await loadData(appPin);
@@ -762,23 +723,13 @@
       body: JSON.stringify({ pin: appPin, action: "cancel", data: { id } })
     });
     const json = await res.json();
-    if (!json.ok) {
-      alert(json.error || "취소 처리 실패");
-      return;
-    }
+    if (!json.ok) { alert(json.error || "취소 처리 실패"); return; }
     closeModal();
     await loadData(appPin);
   }
 
-  /* 현장명 관리 */
-  function openSiteModal() {
-    renderSiteModalList();
-    document.getElementById("siteModal").classList.add("open");
-  }
-
-  function closeSiteModal() {
-    document.getElementById("siteModal").classList.remove("open");
-  }
+  function openSiteModal() { renderSiteModalList(); document.getElementById("siteModal").classList.add("open"); }
+  function closeSiteModal() { document.getElementById("siteModal").classList.remove("open"); }
 
   function renderSiteModalList() {
     const container = document.getElementById("siteListContainer");
@@ -798,16 +749,12 @@
     const input = document.getElementById("newSiteInput");
     const name = input.value.trim();
     if (!name) return;
-
     const res = await fetch(API_URL, {
       method: "POST",
       body: JSON.stringify({ pin: appPin, action: "addSite", data: { name } })
     });
     const json = await res.json();
-    if (!json.ok) {
-      alert(json.error || "현장명 추가 실패 (Code.gs에 addSite 처리를 추가해 주세요)");
-      return;
-    }
+    if (!json.ok) { alert(json.error || "현장명 추가 실패"); return; }
     input.value = "";
     await loadData(appPin);
   }
@@ -819,22 +766,12 @@
       body: JSON.stringify({ pin: appPin, action: "removeSite", data: { name } })
     });
     const json = await res.json();
-    if (!json.ok) {
-      alert(json.error || "현장명 삭제 실패 (Code.gs에 removeSite 처리를 추가해 주세요)");
-      return;
-    }
+    if (!json.ok) { alert(json.error || "현장명 삭제 실패"); return; }
     await loadData(appPin);
   }
 
-  /* 업무구분 관리 */
-  function openCategoryModal() {
-    renderCategoryModalList();
-    document.getElementById("categoryModal").classList.add("open");
-  }
-
-  function closeCategoryModal() {
-    document.getElementById("categoryModal").classList.remove("open");
-  }
+  function openCategoryModal() { renderCategoryModalList(); document.getElementById("categoryModal").classList.add("open"); }
+  function closeCategoryModal() { document.getElementById("categoryModal").classList.remove("open"); }
 
   function renderCategoryModalList() {
     const container = document.getElementById("categoryList");
@@ -861,16 +798,12 @@
     const input = document.getElementById("newCategoryInput");
     const name = input.value.trim();
     if (!name) return;
-
     const res = await fetch(API_URL, {
       method: "POST",
       body: JSON.stringify({ pin: appPin, action: "addCategory", data: { name } })
     });
     const json = await res.json();
-    if (!json.ok) {
-      alert(json.error || "추가 실패");
-      return;
-    }
+    if (!json.ok) { alert(json.error || "추가 실패"); return; }
     input.value = "";
     await loadData(appPin);
   }
@@ -881,10 +814,7 @@
       body: JSON.stringify({ pin: appPin, action: "toggleCategory", data: { name, active: nextActive } })
     });
     const json = await res.json();
-    if (!json.ok) {
-      alert(json.error || "변경 실패");
-      return;
-    }
+    if (!json.ok) { alert(json.error || "변경 실패"); return; }
     await loadData(appPin);
   }
 
