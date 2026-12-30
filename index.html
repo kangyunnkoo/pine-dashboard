@@ -193,11 +193,13 @@
     .setting-label { font-size: 0.9rem; font-weight: 600; }
     .setting-desc { font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem; }
     .radio-group { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+    .radio-group.stack { flex-direction: column; }
     .radio-chip {
       flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem;
       padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px;
       background: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer;
     }
+    .radio-group.stack .radio-chip { justify-content: flex-start; padding: 0.55rem 0.7rem; }
     .radio-chip input { width: auto; margin: 0; }
     .radio-chip.disabled { opacity: 0.45; pointer-events: none; }
 
@@ -311,6 +313,22 @@
       </div>
     </div>
 
+    <div class="setting-box">
+      <div class="setting-label">캘린더 표시 내용</div>
+      <div class="setting-desc">날짜 칸에 표시할 일정 텍스트 형식을 선택합니다.</div>
+      <div class="radio-group stack" id="cfgEventFormatGroup">
+        <label class="radio-chip">
+          <input type="radio" name="cfgEventFormat" value="category_site" /> [업무구분]현장명
+        </label>
+        <label class="radio-chip">
+          <input type="radio" name="cfgEventFormat" value="category_site_doctors" /> [업무구분]현장명(담당나무의사)
+        </label>
+        <label class="radio-chip">
+          <input type="radio" name="cfgEventFormat" value="category_site_memo" /> [업무구분]현장명(메모)
+        </label>
+      </div>
+    </div>
+
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="resetSettings()">기본값 복원</button>
       <div style="display:flex; gap:0.5rem;">
@@ -421,6 +439,7 @@
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
   const SETTINGS_KEY = "tree_calendar_settings_v1";
+  const EVENT_FORMATS = ["category_site", "category_site_doctors", "category_site_memo"];
 
   const STATUS_COLORS = {
     "접수": "#6b7280", "일정확정": "#2563eb", "작업중": "#d97706",
@@ -442,15 +461,34 @@
         hideWeekends: Boolean(saved.hideWeekends),
         weekendRatio: ["1", "0.5", "0.3333"].includes(String(saved.weekendRatio))
           ? String(saved.weekendRatio)
-          : "1"
+          : "1",
+        eventFormat: EVENT_FORMATS.includes(String(saved.eventFormat))
+          ? String(saved.eventFormat)
+          : "category_site_doctors"
       };
     } catch {
-      return { hideWeekends: false, weekendRatio: "1" };
+      return {
+        hideWeekends: false,
+        weekendRatio: "1",
+        eventFormat: "category_site_doctors"
+      };
     }
   }
 
   function saveSettings(cfg) {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg));
+  }
+
+  function formatCalendarEventTitle(item) {
+    const base = `[${item.category || ""}]${item.site || ""}`;
+    const fmt = calendarSettings.eventFormat || "category_site_doctors";
+    if (fmt === "category_site") return base;
+    if (fmt === "category_site_memo") {
+      const memo = String(item.memo || "").trim();
+      return memo ? `${base}(${memo})` : base;
+    }
+    const doctors = String(item.doctors || "").trim();
+    return doctors ? `${base}(${doctors})` : base;
   }
 
   let appPin = sessionStorage.getItem("tree_pin") || "";
@@ -478,8 +516,12 @@
 
   function openSettingsModal() {
     document.getElementById("cfgHideWeekends").checked = calendarSettings.hideWeekends;
-    const radios = document.querySelectorAll('input[name="cfgWeekendRatio"]');
-    radios.forEach(r => { r.checked = r.value === calendarSettings.weekendRatio; });
+    document.querySelectorAll('input[name="cfgWeekendRatio"]').forEach(r => {
+      r.checked = r.value === calendarSettings.weekendRatio;
+    });
+    document.querySelectorAll('input[name="cfgEventFormat"]').forEach(r => {
+      r.checked = r.value === calendarSettings.eventFormat;
+    });
     syncSettingsModalState();
     document.getElementById("settingsModal").classList.add("open");
   }
@@ -497,20 +539,33 @@
 
   function resetSettings() {
     document.getElementById("cfgHideWeekends").checked = false;
-    const defaultRadio = document.querySelector('input[name="cfgWeekendRatio"][value="1"]');
-    if (defaultRadio) defaultRadio.checked = true;
+    const defaultRatio = document.querySelector('input[name="cfgWeekendRatio"][value="1"]');
+    if (defaultRatio) defaultRatio.checked = true;
+    const defaultFormat = document.querySelector('input[name="cfgEventFormat"][value="category_site_doctors"]');
+    if (defaultFormat) defaultFormat.checked = true;
     syncSettingsModalState();
   }
 
   function applySettingsFromModal() {
     const hideWeekends = document.getElementById("cfgHideWeekends").checked;
-    const checkedRadio = document.querySelector('input[name="cfgWeekendRatio"]:checked');
-    const weekendRatio = checkedRadio ? checkedRadio.value : "1";
+    const checkedRatio = document.querySelector('input[name="cfgWeekendRatio"]:checked');
+    const checkedFormat = document.querySelector('input[name="cfgEventFormat"]:checked');
+    const weekendRatio = checkedRatio ? checkedRatio.value : "1";
+    const eventFormat = checkedFormat ? checkedFormat.value : "category_site_doctors";
 
-    calendarSettings = { hideWeekends, weekendRatio };
+    const gridChanged =
+      hideWeekends !== calendarSettings.hideWeekends ||
+      weekendRatio !== calendarSettings.weekendRatio;
+
+    calendarSettings = { hideWeekends, weekendRatio, eventFormat };
     saveSettings(calendarSettings);
     closeSettingsModal();
-    rebuildCalendar();
+
+    if (gridChanged) {
+      rebuildCalendar();
+    } else if (calendar) {
+      renderCalendar();
+    }
   }
 
   function rebuildCalendar() {
@@ -574,7 +629,6 @@
     el.style.setProperty("--wk-pct", `${wkPct}%`);
     el.style.setProperty("--wd-pct", `${wdPct}%`);
 
-    // 헤더/본문 테이블의 colgroup과 th/td 폭을 함께 동기화
     const syncTables = el.querySelectorAll(".fc-scrollgrid-sync-table, .fc-col-header table");
     syncTables.forEach((tbl) => {
       const cols = Array.from(tbl.querySelectorAll("colgroup > col"));
@@ -808,7 +862,7 @@
       }
       calendar.addEvent({
         id: item.id,
-        title: `[${item.category}] ${item.site}` + (item.doctors ? ` (${item.doctors})` : ""),
+        title: formatCalendarEventTitle(item),
         start: item.startDate,
         end: end || undefined,
         allDay: true,
