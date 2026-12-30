@@ -64,17 +64,17 @@
     const MODULES = {
       pine: {
         title: DASHBOARD_TITLE,
-        csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv", // 2027(재선충) CSV 게시 URL
+        csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1292882365&single=true&output=csv",
         cacheKey: "dash_cache_pine_2027_v1",
         flagLabel: "영양제",
-        fallbackCols: { mapCol: 20, removalDoneCol: 21 } // U열, V열 폴백
+        fallbackCols: { mapCol: 20, removalDoneCol: 21 }
       },
       nutri: {
         title: DASHBOARD_TITLE,
-        csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1325738844&single=true&output=csv", // 2027(영양제) CSV 게시 URL
+        csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiiRr-xTRiY_NuppINx0upOAom9vBYxxaXPVw7nzDHwvi5Kak7D4_KFRjW9P_uTxuXqX4ESPwqf7DI/pub?gid=1325738844&single=true&output=csv",
         cacheKey: "dash_cache_nutri_2027_v1",
         flagLabel: "재선충작업",
-        fallbackCols: { mapCol: 19, removalDoneCol: 20 } // T열, U열 폴백
+        fallbackCols: { mapCol: 19, removalDoneCol: 20 }
       },
       removal: {
         title: DASHBOARD_TITLE,
@@ -458,7 +458,23 @@
 
       const expMl = sites.reduce((a, b) => a + b.expMl, 0);
       const usedMl = sites.reduce((a, b) => a + b.actMl, 0);
-      const needMl = Math.max(0, expMl - usedMl);
+
+      // 완료 현장(실제 사용량 또는 실제 주수가 입력된 현장) 기준 증감 비율 계산
+      const isMlDone = (s) => s.actMl > 0 || s.actTrees > 0;
+      const doneSites = sites.filter(isMlDone);
+      const doneExpMl = doneSites.reduce((a, b) => a + b.expMl, 0);
+      const doneActMl = doneSites.reduce((a, b) => a + b.actMl, 0);
+
+      const hasMlRatio = doneExpMl > 0 && doneActMl > 0;
+      const mlRatio = hasMlRatio ? doneActMl / doneExpMl : 1;
+      const mlChangePct = (mlRatio - 1) * 100;
+      const mlChangeText = `${mlChangePct >= 0 ? "+" : ""}${mlChangePct.toFixed(1)}%`;
+      const ratioDisplay = hasMlRatio ? `${mlRatio.toFixed(2)}배 (${mlChangeText})` : "1.00배 (실적 없음)";
+
+      const remExpMl = sites
+        .filter(s => !isMlDone(s))
+        .reduce((a, b) => a + b.expMl, 0);
+      const needMl = Math.round(remExpMl * mlRatio);
 
       const expInj = sites.reduce((a, b) => a + b.expInj, 0);
       const usedInj = sites.reduce((a, b) => a + b.actInj, 0);
@@ -478,7 +494,7 @@
             ["사용 약제량", `${usedMl.toLocaleString()} mL`],
             ["필요 약제량", `${needMl.toLocaleString()} mL`]
           ])}
-          <div class="status">예상 합계 ${expMl.toLocaleString()} mL 기준</div>
+          <div class="status">증감 비율 ${ratioDisplay} · 남은 예정 ${remExpMl.toLocaleString()} mL (예상 합계 ${expMl.toLocaleString()} mL)</div>
         </section>
         <section class="card">
           <h2>4. 사용 / 필요 주입통</h2>
