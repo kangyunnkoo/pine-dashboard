@@ -116,33 +116,20 @@
 
     .fc-daygrid-day.selected-day { background: var(--primary-light) !important; }
 
-    /* 핵심: FullCalendar 6 테이블 열 폭 강제 제어 (일/토 3.5%씩, 월~금 18.6%씩) */
     #calendar .fc-scrollgrid-sync-table,
     #calendar .fc-daygrid-body table,
     #calendar .fc-col-header table {
       width: 100% !important;
       table-layout: fixed !important;
     }
-    #calendar .fc-col-header-cell.fc-day-sun,
-    #calendar .fc-col-header-cell.fc-day-sat,
-    #calendar .fc-daygrid-day.fc-day-sun,
-    #calendar .fc-daygrid-day.fc-day-sat {
-      width: 3.5% !important;
-      min-width: 0 !important;
-    }
-    #calendar .fc-col-header-cell:not(.fc-day-sun):not(.fc-day-sat),
-    #calendar .fc-daygrid-day:not(.fc-day-sun):not(.fc-day-sat) {
-      width: 18.6% !important;
-      min-width: 0 !important;
-    }
     #calendar .fc-day-sun .fc-daygrid-day-number,
     #calendar .fc-col-header-cell.fc-day-sun { color: #dc2626; }
     #calendar .fc-day-sat .fc-daygrid-day-number,
     #calendar .fc-col-header-cell.fc-day-sat { color: #2563eb; }
-    #calendar .fc-day-sun .fc-daygrid-day-frame,
-    #calendar .fc-day-sat .fc-daygrid-day-frame,
-    #calendar .fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion,
-    #calendar .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion {
+    #calendar.weekend-narrow .fc-day-sun .fc-daygrid-day-frame,
+    #calendar.weekend-narrow .fc-day-sat .fc-daygrid-day-frame,
+    #calendar.weekend-narrow .fc-col-header-cell.fc-day-sun .fc-col-header-cell-cushion,
+    #calendar.weekend-narrow .fc-col-header-cell.fc-day-sat .fc-col-header-cell-cushion {
       padding-left: 0 !important;
       padding-right: 0 !important;
       overflow: hidden;
@@ -179,6 +166,24 @@
       border-radius: 999px; font-size: 0.8rem; cursor: pointer;
     }
     .doctor-chip input { width: auto; margin: 0; }
+
+    .setting-box {
+      border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.8rem 0.9rem;
+      margin-bottom: 0.75rem; background: #fafcfb;
+    }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+    }
+    .setting-label { font-size: 0.9rem; font-weight: 600; }
+    .setting-desc { font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem; }
+    .radio-group { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+    .radio-chip {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+      padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px;
+      background: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    .radio-chip input { width: auto; margin: 0; }
+    .radio-chip.disabled { opacity: 0.45; pointer-events: none; }
 
     .manage-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.6rem; max-height: 45vh; overflow-y: auto; }
     .manage-item {
@@ -227,6 +232,7 @@
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSiteModal()">현장명 관리</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openCategoryModal()">업무구분 관리</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="logout()">잠금</button>
+      <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSettingsModal()">설정</button>
     </div>
   </div>
 </header>
@@ -264,6 +270,42 @@
   </div>
 </main>
 
+<!-- 설정 팝업 -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h3>캘린더 설정</h3>
+
+    <div class="setting-box">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">토·일 숨김</div>
+          <div class="setting-desc">체크하면 캘린더에서 토요일과 일요일을 숨기고 월~금만 표시합니다.</div>
+        </div>
+        <input type="checkbox" id="cfgHideWeekends" style="width:20px; height:20px; cursor:pointer;" onchange="syncSettingsModalState()" />
+      </div>
+    </div>
+
+    <div class="setting-box">
+      <div class="setting-label">토·일 너비 조정</div>
+      <div class="setting-desc">토·일 표시 시 평일(월~금) 대비 주말 열 너비를 선택합니다.</div>
+      <div class="radio-group" id="cfgWeekendRatioGroup">
+        <label class="radio-chip"><input type="radio" name="cfgWeekendRatio" value="1" /> 기본</label>
+        <label class="radio-chip"><input type="radio" name="cfgWeekendRatio" value="0.5" /> 1/2</label>
+        <label class="radio-chip"><input type="radio" name="cfgWeekendRatio" value="0.3333" /> 1/3</label>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="resetSettings()">기본값 복원</button>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-outline" onclick="closeSettingsModal()">닫기</button>
+        <button class="btn btn-primary" onclick="applySettingsFromModal()">적용</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 일정 입력 / 수정 모달 -->
 <div class="modal-backdrop" id="scheduleModal">
   <div class="modal">
     <h3 id="modalTitle">새 일정 등록</h3>
@@ -320,6 +362,7 @@
   </div>
 </div>
 
+<!-- 현장명 관리 모달 -->
 <div class="modal-backdrop" id="siteModal">
   <div class="modal">
     <h3>현장명 관리 (시트 연동)</h3>
@@ -339,6 +382,7 @@
   </div>
 </div>
 
+<!-- 업무구분 관리 모달 -->
 <div class="modal-backdrop" id="categoryModal">
   <div class="modal">
     <h3>업무구분 관리 (시트 연동)</h3>
@@ -360,6 +404,7 @@
 
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycbyQswVQ4AOK1faoItO3zPtaSBXKqJZY2WUVpP8vtN7YibyaaJfRnmg9tiy7XdC3JjL4/exec";
+  const SETTINGS_KEY = "tree_calendar_settings_v1";
 
   const STATUS_COLORS = {
     "접수": "#6b7280", "일정확정": "#2563eb", "작업중": "#d97706",
@@ -374,8 +419,28 @@
     return `${y}-${m}-${d}`;
   }
 
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      return {
+        hideWeekends: Boolean(saved.hideWeekends),
+        weekendRatio: ["1", "0.5", "0.3333"].includes(String(saved.weekendRatio))
+          ? String(saved.weekendRatio)
+          : "1"
+      };
+    } catch {
+      return { hideWeekends: false, weekendRatio: "1" };
+    }
+  }
+
+  function saveSettings(cfg) {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg));
+  }
+
   let appPin = sessionStorage.getItem("tree_pin") || "";
+  let calendarSettings = loadSettings();
   let selectedDate = getTodayStr();
+  let currentViewType = "dayGridMonth";
   let allSchedules = [];
   let siteList = [];
   let doctorList = [];
@@ -394,6 +459,49 @@
     });
     if (appPin) loadData(appPin);
   });
+
+  function openSettingsModal() {
+    document.getElementById("cfgHideWeekends").checked = calendarSettings.hideWeekends;
+    const radios = document.querySelectorAll('input[name="cfgWeekendRatio"]');
+    radios.forEach(r => { r.checked = r.value === calendarSettings.weekendRatio; });
+    syncSettingsModalState();
+    document.getElementById("settingsModal").classList.add("open");
+  }
+
+  function closeSettingsModal() {
+    document.getElementById("settingsModal").classList.remove("open");
+  }
+
+  function syncSettingsModalState() {
+    const hidden = document.getElementById("cfgHideWeekends").checked;
+    document.querySelectorAll("#cfgWeekendRatioGroup .radio-chip").forEach(chip => {
+      chip.classList.toggle("disabled", hidden);
+    });
+  }
+
+  function resetSettings() {
+    document.getElementById("cfgHideWeekends").checked = false;
+    const defaultRadio = document.querySelector('input[name="cfgWeekendRatio"][value="1"]');
+    if (defaultRadio) defaultRadio.checked = true;
+    syncSettingsModalState();
+  }
+
+  function applySettingsFromModal() {
+    const hideWeekends = document.getElementById("cfgHideWeekends").checked;
+    const checkedRadio = document.querySelector('input[name="cfgWeekendRatio"]:checked');
+    const weekendRatio = checkedRadio ? checkedRadio.value : "1";
+
+    calendarSettings = { hideWeekends, weekendRatio };
+    saveSettings(calendarSettings);
+    closeSettingsModal();
+    rebuildCalendar();
+  }
+
+  function rebuildCalendar() {
+    if (calendar) calendar.destroy();
+    initCalendar();
+    if (allSchedules.length) renderCalendar();
+  }
 
   function formatDotDate(dateObj) {
     const y = dateObj.getFullYear();
@@ -433,13 +541,26 @@
   }
 
   function applyWeekendColumnRatio() {
-    const colgroups = document.querySelectorAll("#calendar colgroup");
+    const el = document.getElementById("calendar");
+    if (calendarSettings.hideWeekends) {
+      el.classList.remove("weekend-narrow");
+      return;
+    }
+
+    const ratio = Number(calendarSettings.weekendRatio) || 1;
+    const isNarrow = ratio < 0.99;
+    el.classList.toggle("weekend-narrow", isNarrow);
+
+    const weekendPct = (100 * ratio) / (5 + 2 * ratio);
+    const weekdayPct = 100 / (5 + 2 * ratio);
+
+    const colgroups = el.querySelectorAll("colgroup");
     colgroups.forEach((cg) => {
-      const cols = Array.from(cg.children).filter((el) => el.tagName === "COL");
+      const cols = Array.from(cg.children).filter((node) => node.tagName === "COL");
       if (cols.length !== 7) return;
       cols.forEach((col, idx) => {
-        const pct = (idx === 0 || idx === 6) ? "3.5%" : "18.6%";
-        col.style.setProperty("width", pct, "important");
+        const pct = (idx === 0 || idx === 6) ? weekendPct : weekdayPct;
+        col.style.setProperty("width", `${pct}%`, "important");
         col.style.minWidth = "0";
       });
     });
@@ -449,8 +570,9 @@
     const el = document.getElementById("calendar");
     calendar = new FullCalendar.Calendar(el, {
       locale: "ko",
-      initialView: "dayGridMonth",
+      initialView: currentViewType,
       initialDate: selectedDate,
+      weekends: !calendarSettings.hideWeekends,
       height: "auto",
       headerToolbar: {
         left: "prev,next today",
@@ -460,6 +582,7 @@
       buttonText: { today: "오늘", month: "월간", week: "주간" },
       dayCellContent: (arg) => ({ html: arg.dayNumberText.replace("일", "") }),
       datesSet: (arg) => {
+        currentViewType = arg.view.type;
         const titleEl = el.querySelector(".fc-toolbar-title");
         if (titleEl) {
           if (arg.view.type === "dayGridMonth") {
@@ -498,8 +621,10 @@
     highlightSelectedDay();
 
     if (window.ResizeObserver) {
+      if (el._ro) el._ro.disconnect();
       const ro = new ResizeObserver(() => requestAnimationFrame(applyWeekendColumnRatio));
       ro.observe(el);
+      el._ro = ro;
     }
   }
 
