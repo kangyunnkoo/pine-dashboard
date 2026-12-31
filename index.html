@@ -185,27 +185,42 @@
     }
     .doctor-chip input { width: auto; height: auto; margin: 0; }
 
-    /* 파일링크 / URL링크 선택 영역 */
-    .link-type-bar {
-      display: flex; gap: 0.4rem; margin-bottom: 0.4rem;
+    /* 다중 자료 링크 영역 */
+    .link-actions {
+      display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;
     }
-    .link-type-chip {
-      flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
-      padding: 0.38rem 0.55rem; border: 1px solid var(--border); border-radius: 8px;
-      background: #f9fafb; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    .link-editor {
+      margin-top: 0.45rem; padding: 0.65rem; border: 1px solid var(--primary);
+      border-radius: 10px; background: #f8fbf9;
     }
-    .link-type-chip.active {
-      background: var(--primary-light); border-color: var(--primary); color: var(--primary);
+    .link-editor-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 0.45rem; font-size: 0.8rem; font-weight: 700; color: var(--primary);
     }
-    .link-type-chip input { display: none; }
-    .link-input-row {
-      display: flex; gap: 0.4rem; align-items: center;
+    .link-editor-fields {
+      display: grid; grid-template-columns: 1fr 2fr; gap: 0.45rem; margin-bottom: 0.5rem;
     }
-    .link-input-row input { flex: 1; }
-    .link-help {
-      margin-top: 0.25rem; font-size: 0.74rem; color: var(--muted);
-      display: flex; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;
+    .link-editor-footer {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; flex-wrap: wrap;
     }
+    .link-list {
+      display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem;
+    }
+    .link-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
+      padding: 0.38rem 0.55rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fafcfb;
+    }
+    .link-anchor {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.35rem;
+      color: var(--primary); font-size: 0.82rem; font-weight: 600; text-decoration: none;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .link-anchor:hover { text-decoration: underline; }
+    .link-tag {
+      font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 999px;
+      background: var(--primary-light); color: var(--primary); flex-shrink: 0;
+    }
+    .link-item-btns { display: flex; gap: 0.25rem; flex-shrink: 0; }
 
     .setting-box {
       border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.8rem 0.9rem;
@@ -264,7 +279,7 @@
       .fc-col-header-cell-cushion { font-size: 0.7rem; padding: 3px 1px !important; }
       .fc-daygrid-day-number { font-size: 0.68rem; padding: 1px 2px !important; }
       .fc-event { font-size: 0.68rem; padding: 0 2px; }
-      .form-row { grid-template-columns: 1fr; gap: 0; }
+      .form-row, .link-editor-fields { grid-template-columns: 1fr; gap: 0.45rem; }
     }
   </style>
 </head>
@@ -328,7 +343,6 @@
 <div class="modal-backdrop" id="settingsModal">
   <div class="modal">
     <h3>캘린더 설정</h3>
-
     <div class="setting-box">
       <div class="setting-row">
         <div>
@@ -338,7 +352,6 @@
         <input type="checkbox" id="cfgHideWeekends" style="width:20px; height:20px; cursor:pointer;" onchange="syncSettingsModalState()" />
       </div>
     </div>
-
     <div class="setting-box">
       <div class="setting-label">토·일 너비 조정</div>
       <div class="setting-desc">토·일 표시 시 평일(월~금) 대비 주말 열 너비를 선택합니다.</div>
@@ -348,7 +361,6 @@
         <label class="radio-chip"><input type="radio" name="cfgWeekendRatio" value="0.3333" /> 1/3</label>
       </div>
     </div>
-
     <div class="setting-box">
       <div class="setting-label">캘린더 표시 내용</div>
       <div class="setting-desc">날짜 칸에 표시할 일정 텍스트 형식을 선택합니다.</div>
@@ -364,7 +376,6 @@
         </label>
       </div>
     </div>
-
     <div class="setting-box">
       <div class="setting-row">
         <div>
@@ -374,7 +385,6 @@
         <button class="btn btn-sm btn-primary" onclick="openAdminModal('sites')">Admin</button>
       </div>
     </div>
-
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="resetSettings()">기본값 복원</button>
       <div style="display:flex; gap:0.5rem;">
@@ -385,16 +395,14 @@
   </div>
 </div>
 
-<!-- Admin 탭 팝업 (현장명 관리 / 업무구분 관리) -->
+<!-- Admin 탭 팝업 -->
 <div class="modal-backdrop" id="adminModal">
   <div class="modal">
     <h3>Admin 관리</h3>
-
     <div class="admin-tabs" role="tablist">
       <button type="button" class="tab-btn active" id="tabBtnSites" onclick="switchAdminTab('sites')">현장명 관리</button>
       <button type="button" class="tab-btn" id="tabBtnCategories" onclick="switchAdminTab('categories')">업무구분 관리</button>
     </div>
-
     <div id="adminTabSites">
       <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
         일정 등록 시 검색·선택할 표준 현장명을 추가하거나 삭제할 수 있습니다.
@@ -407,7 +415,6 @@
       </div>
       <div class="manage-list" id="siteListContainer"></div>
     </div>
-
     <div id="adminTabCategories" class="hidden">
       <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
         비활성화(숨김)해도 기존 일정의 과거 이력은 유지됩니다.
@@ -420,7 +427,6 @@
       </div>
       <div class="manage-list" id="categoryList"></div>
     </div>
-
     <div class="modal-footer" style="justify-content:flex-end;">
       <button class="btn btn-outline" onclick="closeAdminModal()">닫기</button>
     </div>
@@ -465,30 +471,43 @@
       <div class="doctor-checks" id="doctorCheckboxes"></div>
     </div>
 
-    <!-- (1) 담당나무의사 아래 파일링크 / URL링크 선택 -->
+    <!-- 다중 자료 링크 (버튼 클릭 시 입력 폼 오픈) -->
     <div class="form-group">
-      <label>자료 링크 (선택)</label>
-      <div class="link-type-bar" role="radiogroup" aria-label="링크 유형 선택">
-        <label class="link-type-chip active" id="chipLinkFile">
-          <input type="radio" name="fLinkType" value="file" checked onchange="syncLinkInputUI()" />
-          📁 파일링크 (구글 드라이브)
-        </label>
-        <label class="link-type-chip" id="chipLinkUrl">
-          <input type="radio" name="fLinkType" value="url" onchange="syncLinkInputUI()" />
-          🔗 URL링크 (네이버밴드 등)
-        </label>
+      <label>자료 링크 (복수 등록 가능)</label>
+      <div class="link-actions">
+        <button type="button" class="btn btn-sm btn-outline" onclick="openLinkEditor('file')">+ 파일링크</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="openLinkEditor('url')">+ URL링크</button>
+        <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer"
+           style="margin-left:auto; font-size:0.76rem; color:var(--primary); font-weight:600; text-decoration:none;">
+          드라이브 열기 ↗
+        </a>
       </div>
-      <div class="link-input-row">
-        <input type="url" id="fLinkUrl" placeholder="구글 드라이브 공유 파일/폴더 링크 붙여넣기" oninput="syncLinkOpenButton()" />
-        <a id="btnOpenLink" class="btn btn-sm btn-outline hidden" href="#" target="_blank" rel="noopener noreferrer">열기</a>
+
+      <div class="link-editor hidden" id="linkEditor">
+        <div class="link-editor-header">
+          <span id="linkEditorTitle">파일링크 추가</span>
+          <span id="linkEditorTypeBadge" class="link-tag">파일링크</span>
+        </div>
+        <input type="hidden" id="linkEditIndex" value="-1" />
+        <input type="hidden" id="linkEditType" value="file" />
+        <div class="link-editor-fields">
+          <input type="text" id="linkTitleInput" placeholder="제목 (선택, 예: 진단서)" />
+          <input type="url" id="linkUrlInput" placeholder="구글 드라이브 공유 링크 붙여넣기"
+                 onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveLinkItem(); }" />
+        </div>
+        <div class="link-editor-footer">
+          <span id="linkEditorHint" style="font-size:0.74rem; color:var(--muted);"></span>
+          <div style="display:flex; gap:0.35rem;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="closeLinkEditor()">취소</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="saveLinkItem()">링크 저장</button>
+          </div>
+        </div>
       </div>
-      <div class="link-help">
-        <span id="linkHelpText">구글 드라이브 공유문서함에서 링크 복사 후 붙여넣으세요.</span>
-        <a id="driveQuickLink" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:600; text-decoration:none;">드라이브 열기 ↗</a>
-      </div>
+
+      <div class="link-list" id="scheduleLinkList"></div>
     </div>
 
-    <!-- (2) 1줄 높이 입력 -->
+    <!-- 1줄 높이 입력 -->
     <div class="form-group">
       <label>필요장비 및 자재</label>
       <input type="text" id="fEquipment" placeholder="장비, 차량, 약제 및 자재 입력" />
@@ -548,11 +567,7 @@
           : "category_site_doctors"
       };
     } catch {
-      return {
-        hideWeekends: false,
-        weekendRatio: "1",
-        eventFormat: "category_site_doctors"
-      };
+      return { hideWeekends: false, weekendRatio: "1", eventFormat: "category_site_doctors" };
     }
   }
 
@@ -583,6 +598,7 @@
   let activeCategories = [];
   let allCategories = [];
   let calendar = null;
+  let draftLinks = [];
 
   window.addEventListener("DOMContentLoaded", () => {
     initCalendar();
@@ -595,43 +611,6 @@
     if (appPin) loadData(appPin);
   });
 
-  function detectLinkType(url, savedType) {
-    if (savedType === "file" || savedType === "url") return savedType;
-    const raw = String(url || "").trim().toLowerCase();
-    if (raw.includes("drive.google.com") || raw.includes("docs.google.com")) return "file";
-    return "url";
-  }
-
-  function setLinkType(type) {
-    const normalized = type === "url" ? "url" : "file";
-    document.querySelectorAll('input[name="fLinkType"]').forEach(r => {
-      r.checked = r.value === normalized;
-    });
-    syncLinkInputUI();
-  }
-
-  function syncLinkInputUI() {
-    const checked = document.querySelector('input[name="fLinkType"]:checked');
-    const type = checked ? checked.value : "file";
-    const input = document.getElementById("fLinkUrl");
-    const help = document.getElementById("linkHelpText");
-    const driveQuick = document.getElementById("driveQuickLink");
-
-    document.getElementById("chipLinkFile").classList.toggle("active", type === "file");
-    document.getElementById("chipLinkUrl").classList.toggle("active", type === "url");
-
-    if (type === "file") {
-      input.placeholder = "구글 드라이브 공유 파일/폴더 링크 붙여넣기";
-      help.textContent = "구글 드라이브 공유문서함에서 링크 복사 후 붙여넣으세요.";
-      driveQuick.classList.remove("hidden");
-    } else {
-      input.placeholder = "네이버밴드 등 URL 주소 복사 후 붙여넣기 (https://...)";
-      help.textContent = "네이버밴드 게시글 주소복사 후 그대로 붙여넣으세요.";
-      driveQuick.classList.add("hidden");
-    }
-    syncLinkOpenButton();
-  }
-
   function normalizeUrl(url) {
     const trimmed = String(url || "").trim();
     if (!trimmed) return "";
@@ -639,17 +618,146 @@
     return `https://${trimmed}`;
   }
 
-  function syncLinkOpenButton() {
-    const btn = document.getElementById("btnOpenLink");
-    const raw = document.getElementById("fLinkUrl").value.trim();
-    if (!raw) {
-      btn.classList.add("hidden");
-      btn.href = "#";
+  function detectLinkType(url, savedType) {
+    if (savedType === "file" || savedType === "url") return savedType;
+    const raw = String(url || "").trim().toLowerCase();
+    if (raw.includes("drive.google.com") || raw.includes("docs.google.com")) return "file";
+    return "url";
+  }
+
+  function extractScheduleLinks(item) {
+    if (!item) return [];
+    if (Array.isArray(item.links)) {
+      return item.links
+        .map(l => ({
+          type: detectLinkType(l.url, l.type),
+          title: String(l.title || "").trim(),
+          url: normalizeUrl(l.url)
+        }))
+        .filter(l => l.url);
+    }
+    if (typeof item.linksJson === "string" && item.linksJson.trim()) {
+      try {
+        const parsed = JSON.parse(item.linksJson);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .map(l => ({
+              type: detectLinkType(l.url, l.type),
+              title: String(l.title || "").trim(),
+              url: normalizeUrl(l.url)
+            }))
+            .filter(l => l.url);
+        }
+      } catch {}
+    }
+    if (item.linkUrl) {
+      return [{
+        type: detectLinkType(item.linkUrl, item.linkType),
+        title: "",
+        url: normalizeUrl(item.linkUrl)
+      }];
+    }
+    return [];
+  }
+
+  function openLinkEditor(type = "file", editIndex = -1) {
+    const normalizedType = type === "url" ? "url" : "file";
+    const editor = document.getElementById("linkEditor");
+    const titleInput = document.getElementById("linkTitleInput");
+    const urlInput = document.getElementById("linkUrlInput");
+    const badge = document.getElementById("linkEditorTypeBadge");
+    const hint = document.getElementById("linkEditorHint");
+    const heading = document.getElementById("linkEditorTitle");
+
+    document.getElementById("linkEditIndex").value = String(editIndex);
+    document.getElementById("linkEditType").value = normalizedType;
+
+    if (editIndex >= 0 && draftLinks[editIndex]) {
+      const target = draftLinks[editIndex];
+      titleInput.value = target.title || "";
+      urlInput.value = target.url || "";
+      heading.textContent = normalizedType === "file" ? "파일링크 수정" : "URL링크 수정";
+    } else {
+      titleInput.value = "";
+      urlInput.value = "";
+      heading.textContent = normalizedType === "file" ? "파일링크 추가" : "URL링크 추가";
+    }
+
+    if (normalizedType === "file") {
+      badge.textContent = "파일링크";
+      urlInput.placeholder = "구글 드라이브 공유 파일/폴더 링크 붙여넣기";
+      hint.textContent = "구글 드라이브 공유문서함 링크";
+    } else {
+      badge.textContent = "URL링크";
+      urlInput.placeholder = "네이버밴드 등 주소복사 후 붙여넣기 (https://...)";
+      hint.textContent = "네이버밴드 게시글 등 외부 URL";
+    }
+
+    editor.classList.remove("hidden");
+    urlInput.focus();
+  }
+
+  function closeLinkEditor() {
+    document.getElementById("linkEditor").classList.add("hidden");
+    document.getElementById("linkEditIndex").value = "-1";
+    document.getElementById("linkTitleInput").value = "";
+    document.getElementById("linkUrlInput").value = "";
+  }
+
+  function saveLinkItem() {
+    const editIndex = Number(document.getElementById("linkEditIndex").value);
+    const type = document.getElementById("linkEditType").value === "url" ? "url" : "file";
+    const title = document.getElementById("linkTitleInput").value.trim();
+    const url = normalizeUrl(document.getElementById("linkUrlInput").value);
+
+    if (!url) {
+      alert("링크 주소를 입력해 주세요.");
+      document.getElementById("linkUrlInput").focus();
       return;
     }
-    const href = normalizeUrl(raw);
-    btn.href = href;
-    btn.classList.remove("hidden");
+
+    const entry = { type, title, url };
+    if (editIndex >= 0 && editIndex < draftLinks.length) {
+      draftLinks[editIndex] = entry;
+    } else {
+      draftLinks.push(entry);
+    }
+
+    closeLinkEditor();
+    renderScheduleLinkList();
+  }
+
+  function deleteLinkItem(index) {
+    if (index < 0 || index >= draftLinks.length) return;
+    draftLinks.splice(index, 1);
+    if (Number(document.getElementById("linkEditIndex").value) === index) {
+      closeLinkEditor();
+    }
+    renderScheduleLinkList();
+  }
+
+  function renderScheduleLinkList() {
+    const container = document.getElementById("scheduleLinkList");
+    if (!draftLinks.length) {
+      container.innerHTML = "";
+      return;
+    }
+    container.innerHTML = draftLinks.map((l, idx) => {
+      const label = l.title || (l.type === "file" ? "구글 드라이브 파일" : l.url);
+      const tagText = l.type === "file" ? "파일" : "URL";
+      return `
+        <div class="link-item">
+          <a class="link-anchor" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(l.url)}">
+            <span class="link-tag">${tagText}</span>
+            <span>${escapeHtml(label)}</span>
+          </a>
+          <div class="link-item-btns">
+            <button type="button" class="btn btn-sm btn-outline" onclick="openLinkEditor('${l.type}', ${idx})">수정</button>
+            <button type="button" class="btn btn-sm btn-outline" style="color:var(--danger); border-color:#fecaca;" onclick="deleteLinkItem(${idx})">삭제</button>
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
   function openSettingsModal() {
@@ -874,6 +982,7 @@
           newEndDate = toDateStr(movedEnd);
         }
 
+        const links = extractScheduleLinks(item);
         const data = {
           id: item.id,
           category: item.category,
@@ -882,8 +991,8 @@
           startDate: newStartDate,
           endDate: newEndDate,
           doctors: item.doctors,
-          linkType: item.linkType || detectLinkType(item.linkUrl),
-          linkUrl: item.linkUrl || "",
+          links,
+          linksJson: JSON.stringify(links),
           equipment: item.equipment,
           memo: item.memo
         };
@@ -1014,7 +1123,8 @@
       if (cat && item.category !== cat) return false;
       if (st && item.status !== st) return false;
       if (q) {
-        const target = `${item.site} ${item.doctors} ${item.equipment} ${item.memo} ${item.linkUrl || ""}`.toLowerCase();
+        const linksText = extractScheduleLinks(item).map(l => `${l.title} ${l.url}`).join(" ");
+        const target = `${item.site} ${item.doctors} ${item.equipment} ${item.memo} ${linksText}`.toLowerCase();
         if (!target.includes(q)) return false;
       }
       return true;
@@ -1041,8 +1151,11 @@
         ? `${item.startDate} ~ ${item.endDate}`
         : item.startDate;
       const note = item.memo || item.equipment || "";
-      const linkBadge = item.linkUrl
-        ? ` · <a href="${escapeHtml(normalizeUrl(item.linkUrl))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:var(--primary); font-weight:600;">${item.linkType === "file" ? "파일링크" : "URL링크"}</a>`
+      const links = extractScheduleLinks(item);
+      const linksHtml = links.length
+        ? ` · ` + links.map((l, i) =>
+            `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:var(--primary); font-weight:600;">${escapeHtml(l.title || (l.type === "file" ? `파일${i + 1}` : `링크${i + 1}`))}</a>`
+          ).join(", ")
         : "";
       return `
         <div class="day-card ${item.status === '취소' ? 'status-cancel' : ''}"
@@ -1053,7 +1166,7 @@
             <span class="badge st-${item.status}">${escapeHtml(item.status)}</span>
           </div>
           <div class="day-card-meta">
-            ${escapeHtml(period)}${item.doctors ? ` · ${escapeHtml(item.doctors)}` : ""}${linkBadge}
+            ${escapeHtml(period)}${item.doctors ? ` · ${escapeHtml(item.doctors)}` : ""}${linksHtml}
           </div>
           ${note ? `<div class="day-card-note">${escapeHtml(note)}</div>` : ""}
         </div>
@@ -1101,9 +1214,9 @@
     document.getElementById("fEquipment").value = item ? item.equipment : "";
     document.getElementById("fMemo").value = item ? item.memo : "";
 
-    const linkUrl = item ? (item.linkUrl || "") : "";
-    document.getElementById("fLinkUrl").value = linkUrl;
-    setLinkType(detectLinkType(linkUrl, item ? item.linkType : ""));
+    draftLinks = extractScheduleLinks(item);
+    closeLinkEditor();
+    renderScheduleLinkList();
 
     const selectedDocs = item && item.doctors ? item.doctors.split(",").map(s => s.trim()) : [];
     document.querySelectorAll(".doc-check").forEach(cb => {
@@ -1114,16 +1227,16 @@
     document.getElementById("scheduleModal").classList.add("open");
   }
 
-  function closeModal() { document.getElementById("scheduleModal").classList.remove("open"); }
+  function closeModal() {
+    closeLinkEditor();
+    document.getElementById("scheduleModal").classList.remove("open");
+  }
 
   async function saveSchedule() {
     const id = document.getElementById("editId").value;
     const site = document.getElementById("fSite").value.trim();
     const startDate = document.getElementById("fStartDate").value;
     const endDate = document.getElementById("fEndDate").value;
-    const checkedLinkType = document.querySelector('input[name="fLinkType"]:checked');
-    const linkType = checkedLinkType ? checkedLinkType.value : "file";
-    const linkUrl = normalizeUrl(document.getElementById("fLinkUrl").value);
 
     if (!site || !startDate) { alert("현장명과 시작일은 필수 입력 항목입니다."); return; }
     if (endDate && endDate < startDate) { alert("종료일은 시작일보다 빠를 수 없습니다."); return; }
@@ -1134,7 +1247,8 @@
       category: document.getElementById("fCategory").value,
       status: document.getElementById("fStatus").value,
       site, startDate, endDate, doctors,
-      linkType, linkUrl,
+      links: draftLinks,
+      linksJson: JSON.stringify(draftLinks),
       equipment: document.getElementById("fEquipment").value,
       memo: document.getElementById("fMemo").value
     };
