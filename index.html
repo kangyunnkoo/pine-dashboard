@@ -186,9 +186,7 @@
     .doctor-chip input { width: auto; height: auto; margin: 0; }
 
     /* 다중 자료 링크 영역 */
-    .link-actions {
-      display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;
-    }
+    .link-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
     .link-editor {
       margin-top: 0.45rem; padding: 0.65rem; border: 1px solid var(--primary);
       border-radius: 10px; background: #f8fbf9;
@@ -203,9 +201,7 @@
     .link-editor-footer {
       display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; flex-wrap: wrap;
     }
-    .link-list {
-      display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem;
-    }
+    .link-list { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem; }
     .link-item {
       display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
       padding: 0.38rem 0.55rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fafcfb;
@@ -518,7 +514,7 @@
     </div>
     <div class="modal-footer">
       <div>
-        <button class="btn btn-danger hidden" id="btnCancelSchedule" onclick="cancelSchedule()">일정 취소(삭제)</button>
+        <button class="btn btn-danger hidden" id="btnDeleteSchedule" onclick="deleteSchedule()">일정 삭제</button>
       </div>
       <div style="display:flex; gap:0.5rem;">
         <button class="btn btn-outline" onclick="closeModal()">닫기</button>
@@ -1223,7 +1219,7 @@
       cb.checked = selectedDocs.includes(cb.value);
     });
 
-    document.getElementById("btnCancelSchedule").classList.toggle("hidden", !item || item.status === "취소");
+    document.getElementById("btnDeleteSchedule").classList.toggle("hidden", !item);
     document.getElementById("scheduleModal").classList.add("open");
   }
 
@@ -1264,17 +1260,17 @@
     await loadData(appPin);
   }
 
-  async function cancelSchedule() {
+  async function deleteSchedule() {
     const id = document.getElementById("editId").value;
     if (!id) return;
-    if (!confirm("이 일정을 '취소' 상태로 변경하여 이력을 남기시겠습니까?")) return;
+    if (!confirm("이 일정을 완전히 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.")) return;
 
     const res = await fetch(API_URL, {
       method: "POST",
-      body: JSON.stringify({ pin: appPin, action: "cancel", data: { id } })
+      body: JSON.stringify({ pin: appPin, action: "delete", data: { id } })
     });
     const json = await res.json();
-    if (!json.ok) { alert(json.error || "취소 처리 실패"); return; }
+    if (!json.ok) { alert(json.error || "삭제 처리 실패"); return; }
     closeModal();
     await loadData(appPin);
   }
