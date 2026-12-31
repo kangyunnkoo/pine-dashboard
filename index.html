@@ -151,7 +151,8 @@
       overflow: hidden;
     }
     .fc-daygrid-day-number { font-size: 0.8rem; padding: 2px 4px !important; }
-    .fc-event { font-size: 0.76rem; cursor: pointer; }
+    .fc-event { font-size: 0.76rem; cursor: grab; }
+    .fc-event:active { cursor: grabbing; }
 
     /* 모달 */
     .modal-backdrop {
@@ -203,6 +204,20 @@
     .radio-chip input { width: auto; margin: 0; }
     .radio-chip.disabled { opacity: 0.45; pointer-events: none; }
 
+    /* Admin 탭 */
+    .admin-tabs {
+      display: flex; gap: 0.4rem; border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 0.6rem; margin-bottom: 0.8rem;
+    }
+    .tab-btn {
+      flex: 1; padding: 0.5rem 0.65rem; border-radius: 8px;
+      border: 1px solid var(--border); background: #f9fafb; color: var(--text);
+      font-size: 0.86rem; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+
     .manage-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.6rem; max-height: 45vh; overflow-y: auto; }
     .manage-item {
       display: flex; justify-content: space-between; align-items: center;
@@ -247,8 +262,6 @@
     <h1>🌳 나무병원팀 일정관리</h1>
     <div class="header-actions">
       <button class="btn btn-white" onclick="openModal(null, selectedDate)">+ 일정 등록</button>
-      <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSiteModal()">현장명 관리</button>
-      <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openCategoryModal()">업무구분 관리</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="logout()">잠금</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSettingsModal()">설정</button>
     </div>
@@ -329,12 +342,64 @@
       </div>
     </div>
 
+    <div class="setting-box">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Admin</div>
+          <div class="setting-desc">현장명 및 업무구분 마스터 데이터를 관리합니다.</div>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="openAdminModal('sites')">Admin</button>
+      </div>
+    </div>
+
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="resetSettings()">기본값 복원</button>
       <div style="display:flex; gap:0.5rem;">
         <button class="btn btn-outline" onclick="closeSettingsModal()">닫기</button>
         <button class="btn btn-primary" onclick="applySettingsFromModal()">적용</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Admin 탭 팝업 (현장명 관리 / 업무구분 관리) -->
+<div class="modal-backdrop" id="adminModal">
+  <div class="modal">
+    <h3>Admin 관리</h3>
+
+    <div class="admin-tabs" role="tablist">
+      <button type="button" class="tab-btn active" id="tabBtnSites" onclick="switchAdminTab('sites')">현장명 관리</button>
+      <button type="button" class="tab-btn" id="tabBtnCategories" onclick="switchAdminTab('categories')">업무구분 관리</button>
+    </div>
+
+    <div id="adminTabSites">
+      <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
+        일정 등록 시 검색·선택할 표준 현장명을 추가하거나 삭제할 수 있습니다.
+      </p>
+      <div style="display:flex; gap:0.5rem;">
+        <input type="text" id="newSiteInput" placeholder="새 현장명 입력 (예: OO아파트)"
+               style="flex:1; padding:0.5rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
+               onkeydown="if(event.key==='Enter') addSite()" />
+        <button class="btn btn-primary" onclick="addSite()">추가</button>
+      </div>
+      <div class="manage-list" id="siteListContainer"></div>
+    </div>
+
+    <div id="adminTabCategories" class="hidden">
+      <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
+        비활성화(숨김)해도 기존 일정의 과거 이력은 유지됩니다.
+      </p>
+      <div style="display:flex; gap:0.5rem;">
+        <input type="text" id="newCategoryInput" placeholder="새 업무구분명 입력 (예: 토양개량)"
+               style="flex:1; padding:0.5rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
+               onkeydown="if(event.key==='Enter') addCategory()" />
+        <button class="btn btn-primary" onclick="addCategory()">추가</button>
+      </div>
+      <div class="manage-list" id="categoryList"></div>
+    </div>
+
+    <div class="modal-footer" style="justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeAdminModal()">닫기</button>
     </div>
   </div>
 </div>
@@ -396,46 +461,6 @@
   </div>
 </div>
 
-<!-- 현장명 관리 모달 -->
-<div class="modal-backdrop" id="siteModal">
-  <div class="modal">
-    <h3>현장명 관리 (시트 연동)</h3>
-    <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
-      일정 등록 시 검색·선택할 표준 현장명을 추가하거나 삭제할 수 있습니다.
-    </p>
-    <div style="display:flex; gap:0.5rem;">
-      <input type="text" id="newSiteInput" placeholder="새 현장명 입력 (예: OO아파트)"
-             style="flex:1; padding:0.5rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
-             onkeydown="if(event.key==='Enter') addSite()" />
-      <button class="btn btn-primary" onclick="addSite()">추가</button>
-    </div>
-    <div class="manage-list" id="siteListContainer"></div>
-    <div class="modal-footer" style="justify-content:flex-end;">
-      <button class="btn btn-outline" onclick="closeSiteModal()">닫기</button>
-    </div>
-  </div>
-</div>
-
-<!-- 업무구분 관리 모달 -->
-<div class="modal-backdrop" id="categoryModal">
-  <div class="modal">
-    <h3>업무구분 관리 (시트 연동)</h3>
-    <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
-      비활성화(숨김)해도 기존 일정의 과거 이력은 유지됩니다.
-    </p>
-    <div style="display:flex; gap:0.5rem;">
-      <input type="text" id="newCategoryInput" placeholder="새 업무구분명 입력 (예: 토양개량)"
-             style="flex:1; padding:0.5rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
-             onkeydown="if(event.key==='Enter') addCategory()" />
-      <button class="btn btn-primary" onclick="addCategory()">추가</button>
-    </div>
-    <div class="manage-list" id="categoryList"></div>
-    <div class="modal-footer" style="justify-content:flex-end;">
-      <button class="btn btn-outline" onclick="closeCategoryModal()">닫기</button>
-    </div>
-  </div>
-</div>
-
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
   const SETTINGS_KEY = "tree_calendar_settings_v1";
@@ -451,6 +476,14 @@
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function toDateStr(dateObj) {
+    if (!dateObj) return "";
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
 
@@ -528,6 +561,26 @@
 
   function closeSettingsModal() {
     document.getElementById("settingsModal").classList.remove("open");
+  }
+
+  function openAdminModal(initialTab = "sites") {
+    closeSettingsModal();
+    switchAdminTab(initialTab);
+    renderSiteModalList();
+    renderCategoryModalList();
+    document.getElementById("adminModal").classList.add("open");
+  }
+
+  function closeAdminModal() {
+    document.getElementById("adminModal").classList.remove("open");
+  }
+
+  function switchAdminTab(tab) {
+    const isSites = tab === "sites";
+    document.getElementById("tabBtnSites").classList.toggle("active", isSites);
+    document.getElementById("tabBtnCategories").classList.toggle("active", !isSites);
+    document.getElementById("adminTabSites").classList.toggle("hidden", !isSites);
+    document.getElementById("adminTabCategories").classList.toggle("hidden", isSites);
   }
 
   function syncSettingsModalState() {
@@ -664,6 +717,9 @@
       initialView: currentViewType,
       initialDate: selectedDate,
       weekends: !calendarSettings.hideWeekends,
+      editable: true,
+      eventStartEditable: true,
+      eventDurationEditable: false,
       height: "auto",
       headerToolbar: {
         left: "prev,next today",
@@ -697,6 +753,51 @@
       eventClick: (info) => {
         const item = allSchedules.find(s => s.id === info.event.id);
         if (item) openModal(item);
+      },
+      eventDrop: async (info) => {
+        const item = allSchedules.find(s => s.id === info.event.id);
+        if (!item) { info.revert(); return; }
+
+        const newStartDate = toDateStr(info.event.start);
+        let newEndDate = "";
+        if (item.endDate && item.startDate) {
+          const origStart = new Date(item.startDate + "T00:00:00");
+          const origEnd = new Date(item.endDate + "T00:00:00");
+          const diffDays = Math.round((origEnd - origStart) / (1000 * 60 * 60 * 24));
+          const movedEnd = new Date(newStartDate + "T00:00:00");
+          movedEnd.setDate(movedEnd.getDate() + Math.max(0, diffDays));
+          newEndDate = toDateStr(movedEnd);
+        }
+
+        const data = {
+          id: item.id,
+          category: item.category,
+          status: item.status,
+          site: item.site,
+          startDate: newStartDate,
+          endDate: newEndDate,
+          doctors: item.doctors,
+          equipment: item.equipment,
+          memo: item.memo
+        };
+
+        try {
+          const res = await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({ pin: appPin, action: "update", data })
+          });
+          const json = await res.json();
+          if (!json.ok) {
+            alert(json.error || "일정 이동 저장 실패");
+            info.revert();
+            return;
+          }
+          selectedDate = newStartDate;
+          await loadData(appPin);
+        } catch (err) {
+          alert("서버 연결 실패로 일정 이동이 취소되었습니다.");
+          info.revert();
+        }
       },
       dateClick: (info) => {
         if (selectedDate === info.dateStr) {
@@ -946,11 +1047,9 @@
     await loadData(appPin);
   }
 
-  function openSiteModal() { renderSiteModalList(); document.getElementById("siteModal").classList.add("open"); }
-  function closeSiteModal() { document.getElementById("siteModal").classList.remove("open"); }
-
   function renderSiteModalList() {
     const container = document.getElementById("siteListContainer");
+    if (!container) return;
     if (!siteList.length) {
       container.innerHTML = `<p style="color:var(--muted); font-size:0.85rem;">등록된 현장명이 없습니다.</p>`;
       return;
@@ -988,11 +1087,9 @@
     await loadData(appPin);
   }
 
-  function openCategoryModal() { renderCategoryModalList(); document.getElementById("categoryModal").classList.add("open"); }
-  function closeCategoryModal() { document.getElementById("categoryModal").classList.remove("open"); }
-
   function renderCategoryModalList() {
     const container = document.getElementById("categoryList");
+    if (!container) return;
     if (!categoriesMeta.length) {
       container.innerHTML = `<p style="color:var(--muted); font-size:0.85rem;">등록된 업무구분이 없습니다.</p>`;
       return;
