@@ -57,6 +57,7 @@
     table { width: 100%; border-collapse: collapse; min-width: 820px; }
     th, td { padding: 0.68rem 0.8rem; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 0.88rem; }
     th { background: #f9fafb; color: var(--primary); font-weight: 700; white-space: nowrap; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     tbody tr:hover { background: var(--primary-light); }
     .empty { padding: 2rem; text-align: center; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
   </style>
@@ -90,10 +91,10 @@
           <th>현장명</th>
           <th>소재지</th>
           <th>전화번호</th>
-          <th>동수</th>
-          <th>세대수</th>
-          <th>조경면적</th>
-          <th>식재년도</th>
+          <th class="num">동수</th>
+          <th class="num">세대수</th>
+          <th class="num">조경면적</th>
+          <th class="num">식재년도</th>
         </tr>
       </thead>
       <tbody id="sitesTbody">
@@ -109,6 +110,15 @@
   const appPin = sessionStorage.getItem("tree_pin") || "";
   let allSites = [];
 
+  const intFormatter = new Intl.NumberFormat("ko-KR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  });
+  const dec2Formatter = new Intl.NumberFormat("ko-KR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
   window.addEventListener("DOMContentLoaded", () => {
     if (!appPin) {
       location.href = "index.html";
@@ -116,6 +126,27 @@
     }
     loadSitesFromSheet();
   });
+
+  function parseNumericValue(val) {
+    if (val === null || val === undefined) return null;
+    if (typeof val === "number") return Number.isFinite(val) ? val : null;
+    const cleaned = String(val).replace(/[,\s㎡m²]/g, "").trim();
+    if (!cleaned) return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function formatInteger(val) {
+    const num = parseNumericValue(val);
+    if (num === null) return "-";
+    return intFormatter.format(Math.round(num));
+  }
+
+  function formatDecimal2(val) {
+    const num = parseNumericValue(val);
+    if (num === null) return "-";
+    return dec2Formatter.format(num);
+  }
 
   function normalizeSiteRow(raw) {
     if (!raw) return null;
@@ -195,8 +226,13 @@
     const q = document.getElementById("siteSearch").value.trim().toLowerCase();
     const filtered = allSites.filter(s => {
       if (!q) return true;
+      const formattedHouseholds = formatInteger(s.households);
+      const formattedArea = formatDecimal2(s.landscapeArea);
       return [
-        s.name, s.address, s.phone, s.buildings, s.households, s.landscapeArea, s.plantingYear
+        s.name, s.address, s.phone, s.buildings,
+        s.households, formattedHouseholds,
+        s.landscapeArea, formattedArea,
+        s.plantingYear
       ].join(" ").toLowerCase().includes(q);
     });
 
@@ -212,10 +248,10 @@
         <td><strong>${escapeHtml(s.name)}</strong></td>
         <td>${escapeHtml(s.address || "-")}</td>
         <td>${escapeHtml(s.phone || "-")}</td>
-        <td>${escapeHtml(s.buildings || "-")}</td>
-        <td>${escapeHtml(s.households || "-")}</td>
-        <td>${escapeHtml(s.landscapeArea || "-")}</td>
-        <td>${escapeHtml(s.plantingYear || "-")}</td>
+        <td class="num">${escapeHtml(s.buildings || "-")}</td>
+        <td class="num">${escapeHtml(formatInteger(s.households))}</td>
+        <td class="num">${escapeHtml(formatDecimal2(s.landscapeArea))}</td>
+        <td class="num">${escapeHtml(s.plantingYear || "-")}</td>
       </tr>
     `).join("");
   }
