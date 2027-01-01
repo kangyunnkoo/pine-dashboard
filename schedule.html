@@ -21,7 +21,6 @@
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
 
-  
     /* 로그인 화면 */
     #loginOverlay {
       position: fixed; inset: 0; background: var(--bg);
@@ -161,8 +160,42 @@
       overflow: hidden;
     }
     .fc-daygrid-day-number { font-size: 0.8rem; padding: 2px 4px !important; }
-    .fc-event { font-size: 0.76rem; cursor: grab; }
-    .fc-event:active { cursor: grabbing; }
+
+    /* 캘린더 다중 줄 카드형 이벤트 */
+    #calendar .fc-daygrid-event {
+      background: transparent !important;
+      border: none !important;
+      padding: 1px !important;
+      margin-bottom: 2px !important;
+      cursor: grab;
+    }
+    #calendar .fc-daygrid-event:active { cursor: grabbing; }
+    .fc-event-card {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-left: 3.5px solid var(--primary);
+      border-radius: 6px;
+      padding: 3px 5px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      color: var(--text);
+      overflow: hidden;
+    }
+    .fc-event-card.is-cancel { opacity: 0.65; }
+    .fc-event-line {
+      font-size: 0.72rem;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fc-event-line.field-site { font-weight: 700; font-size: 0.75rem; color: #111827; }
+    .fc-event-line.field-category { color: var(--primary); font-weight: 600; }
+    .fc-event-line.field-status { font-weight: 700; }
+    .fc-event-line.field-doctors { color: #374151; }
+    .fc-event-line.field-memo { color: #6b7280; }
 
     /* 모달 */
     .modal-backdrop {
@@ -227,6 +260,7 @@
     }
     .link-item-btns { display: flex; gap: 0.25rem; flex-shrink: 0; }
 
+    /* 설정 팝업 */
     .setting-box {
       border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.8rem 0.9rem;
       margin-bottom: 0.75rem; background: #fafcfb;
@@ -235,15 +269,27 @@
     .setting-label { font-size: 0.9rem; font-weight: 600; }
     .setting-desc { font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem; }
     .radio-group { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
-    .radio-group.stack { flex-direction: column; }
     .radio-chip {
       flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem;
       padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px;
       background: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer;
     }
-    .radio-group.stack .radio-chip { justify-content: flex-start; padding: 0.55rem 0.7rem; }
     .radio-chip input { width: auto; height: auto; margin: 0; }
     .radio-chip.disabled { opacity: 0.45; pointer-events: none; }
+
+    .display-order-list { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.55rem; }
+    .display-order-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding: 0.45rem 0.65rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff;
+      font-size: 0.85rem;
+    }
+    .display-order-left { display: flex; align-items: center; gap: 0.45rem; }
+    .display-order-left input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+    .order-badge {
+      font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 999px;
+      background: var(--primary-light); color: var(--primary); font-weight: 700;
+    }
+    .order-btns { display: flex; gap: 0.25rem; }
 
     .manage-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.6rem; max-height: 45vh; overflow-y: auto; }
     .manage-item {
@@ -267,7 +313,9 @@
       .fc-button { padding: 0.28rem 0.5rem !important; font-size: 0.75rem !important; }
       .fc-col-header-cell-cushion { font-size: 0.7rem; padding: 3px 1px !important; }
       .fc-daygrid-day-number { font-size: 0.68rem; padding: 1px 2px !important; }
-      .fc-event { font-size: 0.68rem; padding: 0 2px; }
+      .fc-event-card { padding: 2px 3px; }
+      .fc-event-line { font-size: 0.64rem; }
+      .fc-event-line.field-site { font-size: 0.68rem; }
       .form-row, .link-editor-fields { grid-template-columns: 1fr; gap: 0.45rem; }
     }
   </style>
@@ -359,19 +407,11 @@
       </div>
     </div>
     <div class="setting-box">
-      <div class="setting-label">캘린더 표시 내용</div>
-      <div class="setting-desc">날짜 칸에 표시할 일정 텍스트 형식을 선택합니다.</div>
-      <div class="radio-group stack" id="cfgEventFormatGroup">
-        <label class="radio-chip">
-          <input type="radio" name="cfgEventFormat" value="category_site" /> [업무구분]현장명
-        </label>
-        <label class="radio-chip">
-          <input type="radio" name="cfgEventFormat" value="category_site_doctors" /> [업무구분]현장명(담당나무의사)
-        </label>
-        <label class="radio-chip">
-          <input type="radio" name="cfgEventFormat" value="category_site_memo" /> [업무구분]현장명(메모)
-        </label>
+      <div class="setting-label">캘린더 카드 항목 및 순서</div>
+      <div class="setting-desc">
+        각 항목을 줄바꿈 카드로 표시합니다. <strong>현장명</strong>은 필수이며 항상 첫 번째 줄에 고정됩니다.
       </div>
+      <div class="display-order-list" id="cfgDisplayOrderList"></div>
     </div>
     <div class="setting-box">
       <div class="setting-row">
@@ -509,8 +549,25 @@
 
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
-  const SETTINGS_KEY = "tree_calendar_settings_v1";
-  const EVENT_FORMATS = ["category_site", "category_site_doctors", "category_site_memo"];
+  const LEGACY_SETTINGS_KEY = "tree_calendar_settings_v1";
+  const SETTINGS_KEY = "tree_calendar_settings_v2";
+
+  const FIELD_LABELS = {
+    site: "현장명",
+    category: "업무구분",
+    status: "진행상태",
+    doctors: "담당나무의사",
+    memo: "메모"
+  };
+  const OPTIONAL_FIELDS = ["category", "status", "doctors", "memo"];
+  const DEFAULT_FIELD_ORDER = ["site", "category", "status", "doctors", "memo"];
+  const DEFAULT_DISPLAY_FIELDS = {
+    site: true,
+    category: true,
+    status: false,
+    doctors: true,
+    memo: false
+  };
 
   const STATUS_COLORS = {
     "접수": "#6b7280", "일정확정": "#2563eb", "작업중": "#d97706",
@@ -533,20 +590,54 @@
     return `${y}-${m}-${d}`;
   }
 
+  function normalizeFieldOrder(rawOrder) {
+    const list = Array.isArray(rawOrder) ? rawOrder.filter(k => OPTIONAL_FIELDS.includes(k)) : [];
+    const unique = Array.from(new Set(list));
+    OPTIONAL_FIELDS.forEach(k => {
+      if (!unique.includes(k)) unique.push(k);
+    });
+    return ["site", ...unique];
+  }
+
   function loadSettings() {
     try {
-      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      const savedV2 = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+      let legacy = {};
+      if (!savedV2) {
+        legacy = JSON.parse(localStorage.getItem(LEGACY_SETTINGS_KEY) || "{}");
+      }
+      const src = savedV2 || legacy;
+
+      let displayFields = { ...DEFAULT_DISPLAY_FIELDS };
+      if (src.displayFields && typeof src.displayFields === "object") {
+        displayFields = {
+          site: true,
+          category: Boolean(src.displayFields.category),
+          status: Boolean(src.displayFields.status),
+          doctors: Boolean(src.displayFields.doctors),
+          memo: Boolean(src.displayFields.memo)
+        };
+      } else if (legacy.eventFormat === "category_site") {
+        displayFields = { site: true, category: true, status: false, doctors: false, memo: false };
+      } else if (legacy.eventFormat === "category_site_memo") {
+        displayFields = { site: true, category: true, status: false, doctors: false, memo: true };
+      }
+
       return {
-        hideWeekends: Boolean(saved.hideWeekends),
-        weekendRatio: ["1", "0.5", "0.3333"].includes(String(saved.weekendRatio))
-          ? String(saved.weekendRatio)
+        hideWeekends: Boolean(src.hideWeekends),
+        weekendRatio: ["1", "0.5", "0.3333"].includes(String(src.weekendRatio))
+          ? String(src.weekendRatio)
           : "1",
-        eventFormat: EVENT_FORMATS.includes(String(saved.eventFormat))
-          ? String(saved.eventFormat)
-          : "category_site_doctors"
+        fieldOrder: normalizeFieldOrder(src.fieldOrder),
+        displayFields
       };
     } catch {
-      return { hideWeekends: false, weekendRatio: "1", eventFormat: "category_site_doctors" };
+      return {
+        hideWeekends: false,
+        weekendRatio: "1",
+        fieldOrder: [...DEFAULT_FIELD_ORDER],
+        displayFields: { ...DEFAULT_DISPLAY_FIELDS }
+      };
     }
   }
 
@@ -554,20 +645,10 @@
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg));
   }
 
-  function formatCalendarEventTitle(item) {
-    const base = `[${item.category || ""}]${item.site || ""}`;
-    const fmt = calendarSettings.eventFormat || "category_site_doctors";
-    if (fmt === "category_site") return base;
-    if (fmt === "category_site_memo") {
-      const memo = String(item.memo || "").trim();
-      return memo ? `${base}(${memo})` : base;
-    }
-    const doctors = String(item.doctors || "").trim();
-    return doctors ? `${base}(${doctors})` : base;
-  }
-
   let appPin = sessionStorage.getItem("tree_pin") || "";
   let calendarSettings = loadSettings();
+  let draftDisplayOrder = normalizeFieldOrder(calendarSettings.fieldOrder);
+  let draftDisplayFields = { ...calendarSettings.displayFields, site: true };
   let selectedDate = getTodayStr();
   let currentViewType = "dayGridMonth";
   let allSchedules = [];
@@ -739,14 +820,57 @@
     }).join("");
   }
 
+  /* 설정 모달: 카드 항목 및 순서 제어 */
+  function renderDisplayOrderEditor() {
+    const container = document.getElementById("cfgDisplayOrderList");
+    const order = normalizeFieldOrder(draftDisplayOrder);
+    container.innerHTML = order.map((key, idx) => {
+      const isSite = key === "site";
+      const checked = isSite ? true : Boolean(draftDisplayFields[key]);
+      const canMoveUp = idx > 1; // site(0)는 고정, 1번째 선택 항목부터 위로 이동 가능
+      const canMoveDown = idx > 0 && idx < order.length - 1;
+      return `
+        <div class="display-order-item">
+          <div class="display-order-left">
+            <input type="checkbox"
+                   ${checked ? "checked" : ""}
+                   ${isSite ? "disabled" : ""}
+                   onchange="toggleDisplayField('${key}', this.checked)" />
+            <span><strong>${escapeHtml(FIELD_LABELS[key])}</strong></span>
+            ${isSite ? `<span class="order-badge">필수 · 1번째 고정</span>` : `<span style="font-size:0.74rem; color:var(--muted);">${idx + 1}번째</span>`}
+          </div>
+          <div class="order-btns">
+            <button type="button" class="btn btn-sm btn-outline" ${canMoveUp ? "" : "disabled"} onclick="moveDisplayField(${idx}, -1)">▲</button>
+            <button type="button" class="btn btn-sm btn-outline" ${canMoveDown ? "" : "disabled"} onclick="moveDisplayField(${idx}, 1)">▼</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function toggleDisplayField(key, checked) {
+    if (key === "site") return;
+    draftDisplayFields[key] = Boolean(checked);
+  }
+
+  function moveDisplayField(index, delta) {
+    const target = index + delta;
+    if (index <= 0 || target <= 0 || target >= draftDisplayOrder.length) return;
+    const next = [...draftDisplayOrder];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    draftDisplayOrder = normalizeFieldOrder(next);
+    renderDisplayOrderEditor();
+  }
+
   function openSettingsModal() {
     document.getElementById("cfgHideWeekends").checked = calendarSettings.hideWeekends;
     document.querySelectorAll('input[name="cfgWeekendRatio"]').forEach(r => {
       r.checked = r.value === calendarSettings.weekendRatio;
     });
-    document.querySelectorAll('input[name="cfgEventFormat"]').forEach(r => {
-      r.checked = r.value === calendarSettings.eventFormat;
-    });
+    draftDisplayOrder = normalizeFieldOrder(calendarSettings.fieldOrder);
+    draftDisplayFields = { ...calendarSettings.displayFields, site: true };
+    renderDisplayOrderEditor();
     syncSettingsModalState();
     document.getElementById("settingsModal").classList.add("open");
   }
@@ -776,23 +900,27 @@
     document.getElementById("cfgHideWeekends").checked = false;
     const defaultRatio = document.querySelector('input[name="cfgWeekendRatio"][value="1"]');
     if (defaultRatio) defaultRatio.checked = true;
-    const defaultFormat = document.querySelector('input[name="cfgEventFormat"][value="category_site_doctors"]');
-    if (defaultFormat) defaultFormat.checked = true;
+    draftDisplayOrder = [...DEFAULT_FIELD_ORDER];
+    draftDisplayFields = { ...DEFAULT_DISPLAY_FIELDS };
+    renderDisplayOrderEditor();
     syncSettingsModalState();
   }
 
   function applySettingsFromModal() {
     const hideWeekends = document.getElementById("cfgHideWeekends").checked;
     const checkedRatio = document.querySelector('input[name="cfgWeekendRatio"]:checked');
-    const checkedFormat = document.querySelector('input[name="cfgEventFormat"]:checked');
     const weekendRatio = checkedRatio ? checkedRatio.value : "1";
-    const eventFormat = checkedFormat ? checkedFormat.value : "category_site_doctors";
 
     const gridChanged =
       hideWeekends !== calendarSettings.hideWeekends ||
       weekendRatio !== calendarSettings.weekendRatio;
 
-    calendarSettings = { hideWeekends, weekendRatio, eventFormat };
+    calendarSettings = {
+      hideWeekends,
+      weekendRatio,
+      fieldOrder: normalizeFieldOrder(draftDisplayOrder),
+      displayFields: { ...draftDisplayFields, site: true }
+    };
     saveSettings(calendarSettings);
     closeSettingsModal();
 
@@ -807,6 +935,31 @@
     if (calendar) calendar.destroy();
     initCalendar();
     if (allSchedules.length) renderCalendar();
+  }
+
+  function buildEventCardHtml(item) {
+    const color = STATUS_COLORS[item.status] || "#1f5c3a";
+    const order = normalizeFieldOrder(calendarSettings.fieldOrder);
+    const fields = calendarSettings.displayFields || DEFAULT_DISPLAY_FIELDS;
+    const lines = [];
+
+    order.forEach((key) => {
+      if (key !== "site" && !fields[key]) return;
+      if (key === "site") {
+        lines.push(`<div class="fc-event-line field-site">${escapeHtml(item.site || "-")}</div>`);
+      } else if (key === "category" && item.category) {
+        lines.push(`<div class="fc-event-line field-category">${escapeHtml(item.category)}</div>`);
+      } else if (key === "status" && item.status) {
+        lines.push(`<div class="fc-event-line field-status" style="color:${color};">${escapeHtml(item.status)}</div>`);
+      } else if (key === "doctors" && item.doctors) {
+        lines.push(`<div class="fc-event-line field-doctors">${escapeHtml(item.doctors)}</div>`);
+      } else if (key === "memo" && item.memo) {
+        lines.push(`<div class="fc-event-line field-memo">${escapeHtml(item.memo)}</div>`);
+      }
+    });
+
+    const cancelClass = item.status === "취소" ? "is-cancel" : "";
+    return `<div class="fc-event-card ${cancelClass}" style="border-left-color:${color};">${lines.join("")}</div>`;
   }
 
   function formatDotDate(dateObj) {
@@ -910,6 +1063,11 @@
       },
       buttonText: { today: "오늘", month: "월간", week: "주간" },
       dayCellContent: (arg) => ({ html: arg.dayNumberText.replace("일", "") }),
+      eventContent: (arg) => {
+        const item = arg.event.extendedProps && arg.event.extendedProps.rawItem;
+        if (!item) return { html: escapeHtml(arg.event.title) };
+        return { html: buildEventCardHtml(item) };
+      },
       datesSet: (arg) => {
         currentViewType = arg.view.type;
         const titleEl = el.querySelector(".fc-toolbar-title");
@@ -1028,8 +1186,21 @@
 
   async function loadData(pin) {
     try {
-      const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
-      const json = await res.json();
+      const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}&_=${Date.now()}`, {
+        cache: "no-store"
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        document.getElementById("loginError").textContent = `서버 응답 오류 (HTTP ${res.status})`;
+        return false;
+      }
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        document.getElementById("loginError").textContent = "응답이 JSON이 아닙니다. 웹 앱 배포 권한을 확인하세요.";
+        return false;
+      }
       if (!json.ok) {
         document.getElementById("loginError").textContent = json.error || "접속 실패";
         return false;
@@ -1154,11 +1325,11 @@
       }
       calendar.addEvent({
         id: item.id,
-        title: formatCalendarEventTitle(item),
+        title: `${item.site} ${item.category}`,
         start: item.startDate,
         end: end || undefined,
         allDay: true,
-        color: STATUS_COLORS[item.status] || "#1f5c3a"
+        extendedProps: { rawItem: item }
       });
     });
     applyWeekendColumnRatio();
