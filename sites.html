@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>작업장 관리 | 나무병원 업무 포털</title>
+  <style>
+    :root {
+      --primary: #1f5c3a;
+      --primary-light: #e8f3ed;
+      --bg: #f5f7f6;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+
+    header { background: var(--primary); color: #fff; padding: 0.85rem 1rem; }
+    .header-inner {
+      max-width: 1200px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem;
+    }
+    .brand { margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; text-decoration: none; }
+    .portal-nav { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+    .nav-link {
+      color: rgba(255,255,255,0.88); text-decoration: none; padding: 0.4rem 0.75rem;
+      border-radius: 8px; font-size: 0.86rem; font-weight: 600;
+    }
+    .nav-link:hover { background: rgba(255,255,255,0.14); color: #fff; }
+    .nav-link.active { background: #fff; color: var(--primary); }
+
+    .btn {
+      border: none; border-radius: 8px; padding: 0.45rem 0.8rem;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline-white { background: transparent; border: 1px solid rgba(255,255,255,0.45); color: #fff; }
+
+    main { max-width: 1200px; margin: 1.2rem auto; padding: 0 0.75rem 3rem; }
+    .toolbar {
+      background: var(--card); border: 1px solid #e5e7eb; border-radius: 12px;
+      padding: 0.85rem; margin-bottom: 1rem;
+      display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    }
+    .toolbar input {
+      flex: 1; min-width: 220px; padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem;
+    }
+    .count-pill { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+
+    .table-wrap {
+      background: var(--card); border: 1px solid #e5e7eb; border-radius: 12px;
+      overflow-x: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    th, td { padding: 0.68rem 0.8rem; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 0.88rem; }
+    th { background: #f9fafb; color: var(--primary); font-weight: 700; white-space: nowrap; }
+    tbody tr:hover { background: var(--primary-light); cursor: pointer; }
+    .empty { padding: 2rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <a class="brand" href="index.html">🌳 나무병원 업무 포털</a>
+    <nav class="portal-nav" aria-label="기본 메뉴">
+      <a class="nav-link" href="index.html">홈</a>
+      <a class="nav-link" href="contracts.html">계약사항</a>
+      <a class="nav-link active" href="sites.html">작업장</a>
+      <a class="nav-link" href="schedule.html">나무병원일정</a>
+      <button class="btn btn-outline-white" style="padding:0.35rem 0.65rem; font-size:0.8rem;" onclick="logout()">잠금</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <input type="text" id="siteSearch" placeholder="현장명, 소재지, 전화번호 검색" oninput="renderSites()" />
+    <span class="count-pill" id="siteCount">총 0건</span>
+    <button class="btn btn-primary" onclick="loadSites()">새로고침</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>현장명</th>
+          <th>소재지</th>
+          <th>전화번호</th>
+          <th>동수</th>
+          <th>세대수</th>
+          <th>조경면적</th>
+          <th>식재년도</th>
+        </tr>
+      </thead>
+      <tbody id="sitesTbody">
+        <tr><td colspan="7" class="empty">데이터를 불러오는 중입니다...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
+  const appPin = sessionStorage.getItem("tree_pin") || "";
+  let allSites = [];
+
+  window.addEventListener("DOMContentLoaded", () => {
+    if (!appPin) {
+      location.href = "index.html";
+      return;
+    }
+    loadSites();
+  });
+
+  async function loadSites() {
+    const tbody = document.getElementById("sitesTbody");
+    tbody.innerHTML = `<tr><td colspan="7" class="empty">불러오는 중...</td></tr>`;
+    try {
+      const res = await fetch(`${API_URL}?pin=${encodeURIComponent(appPin)}`);
+      const json = await res.json();
+      if (!json.ok) {
+        location.href = "index.html";
+        return;
+      }
+
+      if (Array.isArray(json.siteDetails) && json.siteDetails.length > 0) {
+        allSites = json.siteDetails;
+      } else {
+        allSites = (json.sites || []).map(name => ({
+          name, address: "", phone: "", buildings: "", households: "", landscapeArea: "", plantingYear: ""
+        }));
+      }
+      renderSites();
+    } catch {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">서버 연결에 실패했습니다.</td></tr>`;
+    }
+  }
+
+  function renderSites() {
+    const q = document.getElementById("siteSearch").value.trim().toLowerCase();
+    const filtered = allSites.filter(s => {
+      if (!q) return true;
+      return `${s.name} ${s.address} ${s.phone} ${s.plantingYear}`.toLowerCase().includes(q);
+    });
+
+    document.getElementById("siteCount").textContent = `총 ${filtered.length}건`;
+    const tbody = document.getElementById("sitesTbody");
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">표시할 작업장이 없습니다.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(s => `
+      <tr>
+        <td><strong>${escapeHtml(s.name)}</strong></td>
+        <td>${escapeHtml(s.address || "-")}</td>
+        <td>${escapeHtml(s.phone || "-")}</td>
+        <td>${escapeHtml(s.buildings || "-")}</td>
+        <td>${escapeHtml(s.households || "-")}</td>
+        <td>${escapeHtml(s.landscapeArea || "-")}</td>
+        <td>${escapeHtml(s.plantingYear || "-")}</td>
+      </tr>
+    `).join("");
+  }
+
+  function logout() {
+    sessionStorage.removeItem("tree_pin");
+    location.href = "index.html";
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+</script>
+</body>
+</html>
