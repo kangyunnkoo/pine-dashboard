@@ -79,53 +79,48 @@
       font-size: 0.85rem; flex: 1; min-width: 120px;
     }
 
-    /* 일자별 일정판 */
-    .day-board {
-      background: var(--card); padding: 0.75rem 0.85rem;
-      border-bottom: 1px solid #e5e7eb;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    }
-    .day-board-header {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem;
-    }
-    .day-nav { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-    .day-title { font-size: 0.98rem; font-weight: 700; color: var(--primary); margin: 0 0.25rem; }
-    .day-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.5rem; }
-    .day-card {
-      border: 1px solid #e5e7eb; border-left: 4px solid var(--primary);
-      border-radius: 8px; padding: 0.55rem 0.7rem; background: #fafcfb;
-      cursor: pointer; transition: background .12s;
-    }
-    .day-card:hover { background: var(--primary-light); }
-    .day-card.status-cancel { opacity: 0.6; }
-    .day-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; }
-    .day-card-site { font-weight: 700; font-size: 0.9rem; }
-    .day-card-meta { font-size: 0.78rem; color: var(--muted); }
-    .day-card-note {
-      font-size: 0.78rem; color: var(--text); margin-top: 0.3rem;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .day-empty { padding: 0.75rem; text-align: center; color: var(--muted); font-size: 0.85rem; background: #f9fafb; border-radius: 8px; }
-
-    .badge {
-      display: inline-block; padding: 0.16rem 0.48rem; border-radius: 999px;
-      font-size: 0.72rem; font-weight: 600; color: #fff; white-space: nowrap;
-    }
-    .st-접수 { background: #6b7280; }
-    .st-일정확정 { background: #2563eb; }
-    .st-작업중 { background: #d97706; }
-    .st-완료 { background: #16a34a; }
-    .st-보류 { background: #7c3aed; }
-    .st-취소 { background: #dc2626; }
-
     .panel {
       background: var(--card); padding: 0.75rem; border-radius: 0 0 12px 12px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04); width: 100%; overflow: hidden;
     }
     #calendar { width: 100%; }
 
-    .fc-daygrid-day.selected-day { background: var(--primary-light) !important; }
+    /* 날짜 칸 왼쪽 상단 마우스오버 + 버튼 */
+    #calendar .fc-daygrid-day-frame {
+      position: relative;
+    }
+    .cell-add-btn {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      z-index: 6;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid var(--primary);
+      border-radius: 50%;
+      background: #fff;
+      color: var(--primary);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+    #calendar .fc-daygrid-day-frame:hover .cell-add-btn,
+    .cell-add-btn:focus-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .cell-add-btn:hover {
+      background: var(--primary);
+      color: #fff;
+    }
 
     /* FullCalendar 6 주말 너비 조정 */
     #calendar .fc-scrollgrid-sync-table,
@@ -305,9 +300,8 @@
       header h1 { font-size: 1.05rem; }
       .btn { padding: 0.4rem 0.65rem; font-size: 0.78rem; }
       main { margin: 0.5rem auto; padding: 0 0.5rem 2rem; }
-      .toolbar, .day-board, .panel { padding: 0.55rem; }
+      .toolbar, .panel { padding: 0.55rem; }
       .filters select, .filters input { min-width: 0; width: 100%; font-size: 0.82rem; }
-      .day-items { grid-template-columns: 1fr; }
       .fc-toolbar { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem !important; }
       .fc-toolbar-title { font-size: 0.95rem !important; }
       .fc-button { padding: 0.28rem 0.5rem !important; font-size: 0.75rem !important; }
@@ -317,6 +311,7 @@
       .fc-event-line { font-size: 0.64rem; }
       .fc-event-line.field-site { font-size: 0.68rem; }
       .form-row, .link-editor-fields { grid-template-columns: 1fr; gap: 0.45rem; }
+      .cell-add-btn { width: 18px; height: 18px; font-size: 13px; }
     }
   </style>
 </head>
@@ -344,7 +339,7 @@
       </nav>
     </div>
     <div class="header-actions">
-      <button class="btn btn-white" onclick="openModal(null, selectedDate)">+ 일정 등록</button>
+      <button class="btn btn-white" onclick="openModal(null, getTodayStr())">+ 일정 등록</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="logout()">잠금</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSettingsModal()">설정</button>
     </div>
@@ -365,19 +360,6 @@
       <input type="text" id="filterSearch" placeholder="현장명 / 담당자 검색" oninput="renderCalendar()" />
     </div>
   </div>
-
-  <section class="day-board" aria-label="일자별 일정판">
-    <div class="day-board-header">
-      <div class="day-nav">
-        <button class="btn btn-sm btn-outline" onclick="shiftSelectedDate(-1)">◀ 전날</button>
-        <span class="day-title" id="dayBoardTitle">-</span>
-        <button class="btn btn-sm btn-outline" onclick="shiftSelectedDate(1)">다음날 ▶</button>
-        <button class="btn btn-sm btn-outline" onclick="goToday()">오늘</button>
-      </div>
-      <button class="btn btn-sm btn-primary" onclick="openModal(null, selectedDate)">+ 이 날 등록</button>
-    </div>
-    <div class="day-items" id="dayBoardItems"></div>
-  </section>
 
   <div class="panel">
     <div id="calendar"></div>
@@ -649,8 +631,8 @@
   let calendarSettings = loadSettings();
   let draftDisplayOrder = normalizeFieldOrder(calendarSettings.fieldOrder);
   let draftDisplayFields = { ...calendarSettings.displayFields, site: true };
-  let selectedDate = getTodayStr();
   let currentViewType = "dayGridMonth";
+  let currentAnchorDate = getTodayStr();
   let allSchedules = [];
   let siteList = [];
   let doctorList = [];
@@ -662,7 +644,6 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     initCalendar();
-    renderDayBoard();
     document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
       backdrop.addEventListener("click", (e) => {
         if (e.target === backdrop) backdrop.classList.remove("open");
@@ -827,7 +808,7 @@
     container.innerHTML = order.map((key, idx) => {
       const isSite = key === "site";
       const checked = isSite ? true : Boolean(draftDisplayFields[key]);
-      const canMoveUp = idx > 1; // site(0)는 고정, 1번째 선택 항목부터 위로 이동 가능
+      const canMoveUp = idx > 1;
       const canMoveDown = idx > 0 && idx < order.length - 1;
       return `
         <div class="display-order-item">
@@ -969,36 +950,6 @@
     return `${y}.${m}.${d}`;
   }
 
-  function formatBoardDate(dateStr) {
-    const [y, m, d] = dateStr.split("-").map(Number);
-    const dt = new Date(y, m - 1, d);
-    const week = ["일", "월", "화", "수", "목", "금", "토"][dt.getDay()];
-    return `${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")} (${week})`;
-  }
-
-  function shiftSelectedDate(deltaDays) {
-    const [y, m, d] = selectedDate.split("-").map(Number);
-    const dt = new Date(y, m - 1, d + deltaDays);
-    selectedDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-    calendar.gotoDate(selectedDate);
-    highlightSelectedDay();
-    renderDayBoard();
-  }
-
-  function goToday() {
-    selectedDate = getTodayStr();
-    calendar.gotoDate(selectedDate);
-    highlightSelectedDay();
-    renderDayBoard();
-  }
-
-  function highlightSelectedDay() {
-    document.querySelectorAll("#calendar .fc-daygrid-day.selected-day")
-      .forEach(el => el.classList.remove("selected-day"));
-    const cell = document.querySelector(`#calendar .fc-daygrid-day[data-date="${selectedDate}"]`);
-    if (cell) cell.classList.add("selected-day");
-  }
-
   function applyWeekendColumnRatio() {
     const el = document.getElementById("calendar");
     if (calendarSettings.hideWeekends) {
@@ -1050,7 +1001,7 @@
     calendar = new FullCalendar.Calendar(el, {
       locale: "ko",
       initialView: currentViewType,
-      initialDate: selectedDate,
+      initialDate: currentAnchorDate,
       weekends: !calendarSettings.hideWeekends,
       editable: true,
       eventStartEditable: true,
@@ -1063,6 +1014,23 @@
       },
       buttonText: { today: "오늘", month: "월간", week: "주간" },
       dayCellContent: (arg) => ({ html: arg.dayNumberText.replace("일", "") }),
+      dayCellDidMount: (arg) => {
+        const frame = arg.el.querySelector(".fc-daygrid-day-frame");
+        if (!frame) return;
+        const dateStr = toDateStr(arg.date);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell-add-btn";
+        btn.title = `${dateStr} 일정 등록`;
+        btn.setAttribute("aria-label", `${dateStr} 일정 등록`);
+        btn.textContent = "+";
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openModal(null, dateStr);
+        });
+        frame.appendChild(btn);
+      },
       eventContent: (arg) => {
         const item = arg.event.extendedProps && arg.event.extendedProps.rawItem;
         if (!item) return { html: escapeHtml(arg.event.title) };
@@ -1070,6 +1038,7 @@
       },
       datesSet: (arg) => {
         currentViewType = arg.view.type;
+        currentAnchorDate = toDateStr(arg.view.currentStart);
         const titleEl = el.querySelector(".fc-toolbar-title");
         if (titleEl) {
           if (arg.view.type === "dayGridMonth") {
@@ -1084,10 +1053,7 @@
             titleEl.textContent = `${formatDotDate(start)}~${formatDotDate(end)}`;
           }
         }
-        requestAnimationFrame(() => {
-          applyWeekendColumnRatio();
-          highlightSelectedDay();
-        });
+        requestAnimationFrame(applyWeekendColumnRatio);
         setTimeout(applyWeekendColumnRatio, 80);
       },
       eventClick: (info) => {
@@ -1135,26 +1101,15 @@
             info.revert();
             return;
           }
-          selectedDate = newStartDate;
           await loadData(appPin);
         } catch (err) {
           alert("서버 연결 실패로 일정 이동이 취소되었습니다.");
           info.revert();
         }
-      },
-      dateClick: (info) => {
-        if (selectedDate === info.dateStr) {
-          openModal(null, info.dateStr);
-        } else {
-          selectedDate = info.dateStr;
-          highlightSelectedDay();
-          renderDayBoard();
-        }
       }
     });
     calendar.render();
     applyWeekendColumnRatio();
-    highlightSelectedDay();
     setTimeout(applyWeekendColumnRatio, 80);
 
     if (window.ResizeObserver) {
@@ -1270,49 +1225,6 @@
     });
   }
 
-  function renderDayBoard() {
-    document.getElementById("dayBoardTitle").textContent = formatBoardDate(selectedDate);
-    const filtered = getFilteredSchedules().filter(item => {
-      if (!item.startDate) return false;
-      const end = item.endDate && item.endDate >= item.startDate ? item.endDate : item.startDate;
-      return item.startDate <= selectedDate && selectedDate <= end;
-    });
-
-    const container = document.getElementById("dayBoardItems");
-    if (!filtered.length) {
-      container.innerHTML = `<div class="day-empty">선택한 날짜에 등록된 일정이 없습니다.</div>`;
-      return;
-    }
-
-    container.innerHTML = filtered.map(item => {
-      const color = STATUS_COLORS[item.status] || "#1f5c3a";
-      const period = item.endDate && item.endDate !== item.startDate
-        ? `${item.startDate} ~ ${item.endDate}`
-        : item.startDate;
-      const note = item.memo || item.equipment || "";
-      const links = extractScheduleLinks(item);
-      const linksHtml = links.length
-        ? ` · ` + links.map((l, i) =>
-            `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:var(--primary); font-weight:600;">${escapeHtml(l.title || (l.type === "file" ? `파일${i + 1}` : `링크${i + 1}`))}</a>`
-          ).join(", ")
-        : "";
-      return `
-        <div class="day-card ${item.status === '취소' ? 'status-cancel' : ''}"
-             style="border-left-color:${color};"
-             onclick='openModalById("${item.id}")'>
-          <div class="day-card-top">
-            <span class="day-card-site">[${escapeHtml(item.category)}] ${escapeHtml(item.site)}</span>
-            <span class="badge st-${item.status}">${escapeHtml(item.status)}</span>
-          </div>
-          <div class="day-card-meta">
-            ${escapeHtml(period)}${item.doctors ? ` · ${escapeHtml(item.doctors)}` : ""}${linksHtml}
-          </div>
-          ${note ? `<div class="day-card-note">${escapeHtml(note)}</div>` : ""}
-        </div>
-      `;
-    }).join("");
-  }
-
   function renderCalendar() {
     const filtered = getFilteredSchedules();
     calendar.removeAllEvents();
@@ -1333,13 +1245,6 @@
       });
     });
     applyWeekendColumnRatio();
-    highlightSelectedDay();
-    renderDayBoard();
-  }
-
-  function openModalById(id) {
-    const item = allSchedules.find(s => s.id === id);
-    if (item) openModal(item);
   }
 
   function openModal(item = null, presetDate = "") {
@@ -1407,7 +1312,6 @@
     });
     const json = await res.json();
     if (!json.ok) { alert(json.error || "저장 실패"); return; }
-    selectedDate = startDate;
     closeModal();
     await loadData(appPin);
   }
