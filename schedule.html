@@ -1250,7 +1250,7 @@
     const options = [...activeCategories];
     if (currentValue && !options.includes(currentValue)) options.unshift(currentValue);
     dl.innerHTML = options.map(c => `<option value="${escapeHtml(c)}"></option>`).join("");
-    document.getElementById("fCategory").value = currentValue || (activeCategories[0] || "");
+    document.getElementById("fCategory").value = currentValue || "");
   }
 
   function getFilteredSchedules() {
