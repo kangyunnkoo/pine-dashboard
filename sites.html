@@ -104,7 +104,7 @@
 </main>
 
 <script>
-  const API_URL = "https://script.google.com/macros/s/AKfycbyQswVQ4AOK1faoItO3zPtaSBXKqJZY2WUVpP8vtN7YibyaaJfRnmg9tiy7XdC3JjL4/exec";
+  const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
   const appPin = sessionStorage.getItem("tree_pin") || "";
   let allSites = [];
 
@@ -117,25 +117,34 @@
   });
 
   function normalizeSiteRow(raw) {
+    if (!raw) return null;
     if (Array.isArray(raw)) {
       return {
-        name: raw[0] || "",
-        address: raw[1] || "",
-        phone: raw[2] || "",
-        buildings: raw[3] || "",
-        households: raw[4] || "",
-        landscapeArea: raw[5] || "",
-        plantingYear: raw[6] || ""
+        name: String(raw[0] ?? "").trim(),
+        address: String(raw[1] ?? "").trim(),
+        phone: String(raw[2] ?? "").trim(),
+        buildings: String(raw[3] ?? "").trim(),
+        households: String(raw[4] ?? "").trim(),
+        landscapeArea: String(raw[5] ?? "").trim(),
+        plantingYear: String(raw[6] ?? "").trim()
       };
     }
+    const pick = (...keys) => {
+      for (const k of keys) {
+        if (raw[k] !== undefined && raw[k] !== null && String(raw[k]).trim() !== "") {
+          return String(raw[k]).trim();
+        }
+      }
+      return "";
+    };
     return {
-      name: raw.name ?? raw["현장명"] ?? "",
-      address: raw.address ?? raw["소재지"] ?? "",
-      phone: raw.phone ?? raw["전화번호"] ?? "",
-      buildings: raw.buildings ?? raw["동수"] ?? "",
-      households: raw.households ?? raw["세대수"] ?? "",
-      landscapeArea: raw.landscapeArea ?? raw["조경면적"] ?? "",
-      plantingYear: raw.plantingYear ?? raw["식재년도"] ?? ""
+      name: pick("name", "현장명", "작업장명"),
+      address: pick("address", "소재지"),
+      phone: pick("phone", "전화번호"),
+      buildings: pick("buildings", "동수"),
+      households: pick("households", "세대수"),
+      landscapeArea: pick("landscapeArea", "조경면적"),
+      plantingYear: pick("plantingYear", "식재년도")
     };
   }
 
@@ -143,7 +152,7 @@
     const tbody = document.getElementById("sitesTbody");
     tbody.innerHTML = `<tr><td colspan="7" class="empty">시트 데이터를 불러오는 중...</td></tr>`;
     try {
-      const res = await fetch(`${API_URL}?pin=${encodeURIComponent(appPin)}`);
+      const res = await fetch(`${API_URL}?pin=${encodeURIComponent(appPin)}&_=${Date.now()}`);
       const json = await res.json();
       if (!json.ok) {
         location.href = "index.html";
@@ -156,7 +165,9 @@
           ? json.siteRows
           : (json.sites || []).map(name => ({ name }));
 
-      allSites = sourceRows.map(normalizeSiteRow).filter(s => String(s.name || "").trim() !== "");
+      allSites = sourceRows
+        .map(normalizeSiteRow)
+        .filter(s => s && s.name !== "");
       renderSites();
     } catch {
       tbody.innerHTML = `<tr><td colspan="7" class="empty">시트 조회에 실패했습니다.</td></tr>`;
