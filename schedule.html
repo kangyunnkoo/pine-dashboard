@@ -59,7 +59,8 @@
       font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: opacity .15s;
       text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
     }
-    .btn:hover { opacity: 0.9; }
+    .btn:hover:not(:disabled) { opacity: 0.9; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.78rem; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-white { background: #fff; color: var(--primary); }
@@ -511,7 +512,7 @@
 
     <div class="form-group">
       <label>메모</label>
-      <input type="text" id="fMemo" placeholder="작업결과, 현장 특이사항, 연락처 등 입력" />
+      <input type="text" id="fMemo" placeholder="현장 특이사항, 연락처 등 입력" />
     </div>
     <div class="form-group">
       <label>필요장비 및 자재</label>
@@ -519,11 +520,11 @@
     </div>
     <div class="modal-footer">
       <div>
-        <button class="btn btn-danger hidden" id="btnCancelSchedule" onclick="cancelSchedule()">일정 취소(삭제)</button>
+        <button type="button" class="btn btn-danger hidden" id="btnCancelSchedule" onclick="cancelSchedule()">일정 취소(삭제)</button>
       </div>
       <div style="display:flex; gap:0.5rem;">
-        <button class="btn btn-outline" onclick="closeModal()">닫기</button>
-        <button class="btn btn-primary" onclick="saveSchedule()">저장</button>
+        <button type="button" class="btn btn-outline" id="btnCloseSchedule" onclick="closeModal()">닫기</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSchedule" onclick="saveSchedule()">저장</button>
       </div>
     </div>
   </div>
@@ -1247,7 +1248,21 @@
     applyWeekendColumnRatio();
   }
 
+  function setScheduleSaving(isSaving) {
+    const saveBtn = document.getElementById("btnSaveSchedule");
+    const closeBtn = document.getElementById("btnCloseSchedule");
+    const cancelBtn = document.getElementById("btnCancelSchedule");
+
+    if (saveBtn) {
+      saveBtn.disabled = isSaving;
+      saveBtn.textContent = isSaving ? "저장중..." : "저장";
+    }
+    if (closeBtn) closeBtn.disabled = isSaving;
+    if (cancelBtn) cancelBtn.disabled = isSaving;
+  }
+
   function openModal(item = null, presetDate = "") {
+    setScheduleSaving(false);
     document.getElementById("editId").value = item ? item.id : "";
     document.getElementById("modalTitle").textContent = item ? "일정 수정" : "새 일정 등록";
     populateCategoryDatalist(item ? item.category : "");
@@ -1255,8 +1270,8 @@
     document.getElementById("fSite").value = item ? item.site : "";
     document.getElementById("fStartDate").value = item ? item.startDate : presetDate;
     document.getElementById("fEndDate").value = item ? item.endDate : "";
-    document.getElementById("fEquipment").value = item ? item.equipment : "";
     document.getElementById("fMemo").value = item ? item.memo : "";
+    document.getElementById("fEquipment").value = item ? item.equipment : "";
 
     draftLinks = extractScheduleLinks(item);
     closeLinkEditor();
@@ -1306,14 +1321,24 @@
       memo: document.getElementById("fMemo").value
     };
 
-    const res = await fetch(API_URL, {
-      method: "POST",
-      body: JSON.stringify({ pin: appPin, action: id ? "update" : "create", data })
-    });
-    const json = await res.json();
-    if (!json.ok) { alert(json.error || "저장 실패"); return; }
-    closeModal();
-    await loadData(appPin);
+    setScheduleSaving(true);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ pin: appPin, action: id ? "update" : "create", data })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        alert(json.error || "저장 실패");
+        return;
+      }
+      closeModal();
+      await loadData(appPin);
+    } catch (err) {
+      alert("서버 연결 실패로 저장하지 못했습니다.");
+    } finally {
+      setScheduleSaving(false);
+    }
   }
 
   async function cancelSchedule() {
@@ -1321,14 +1346,24 @@
     if (!id) return;
     if (!confirm("이 일정을 '취소' 상태로 변경하여 이력을 남기시겠습니까?")) return;
 
-    const res = await fetch(API_URL, {
-      method: "POST",
-      body: JSON.stringify({ pin: appPin, action: "cancel", data: { id } })
-    });
-    const json = await res.json();
-    if (!json.ok) { alert(json.error || "취소 처리 실패"); return; }
-    closeModal();
-    await loadData(appPin);
+    setScheduleSaving(true);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ pin: appPin, action: "cancel", data: { id } })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        alert(json.error || "취소 처리 실패");
+        return;
+      }
+      closeModal();
+      await loadData(appPin);
+    } catch (err) {
+      alert("서버 연결 실패로 취소 처리하지 못했습니다.");
+    } finally {
+      setScheduleSaving(false);
+    }
   }
 
   function renderCategoryModalList() {
