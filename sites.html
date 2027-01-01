@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>작업장 관리 | 나무병원 업무 포털</title>
+  <title>작업장 조회 | 나무병원 업무 포털</title>
   <style>
     :root {
       --primary: #1f5c3a;
@@ -19,7 +19,7 @@
 
     header { background: var(--primary); color: #fff; padding: 0.85rem 1rem; }
     .header-inner {
-      max-width: 1200px; margin: 0 auto;
+      max-width: 1280px; margin: 0 auto;
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem;
     }
     .brand { margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; text-decoration: none; }
@@ -38,14 +38,14 @@
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-outline-white { background: transparent; border: 1px solid rgba(255,255,255,0.45); color: #fff; }
 
-    main { max-width: 1200px; margin: 1.2rem auto; padding: 0 0.75rem 3rem; }
+    main { max-width: 1280px; margin: 1.2rem auto; padding: 0 0.75rem 3rem; }
     .toolbar {
       background: var(--card); border: 1px solid #e5e7eb; border-radius: 12px;
       padding: 0.85rem; margin-bottom: 1rem;
       display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; justify-content: space-between;
     }
     .toolbar input {
-      flex: 1; min-width: 220px; padding: 0.5rem 0.75rem;
+      flex: 1; min-width: 240px; padding: 0.5rem 0.75rem;
       border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem;
     }
     .count-pill { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
@@ -54,10 +54,10 @@
       background: var(--card); border: 1px solid #e5e7eb; border-radius: 12px;
       overflow-x: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     }
-    table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
     th, td { padding: 0.68rem 0.8rem; border-bottom: 1px solid #e5e7eb; text-align: left; font-size: 0.88rem; }
     th { background: #f9fafb; color: var(--primary); font-weight: 700; white-space: nowrap; }
-    tbody tr:hover { background: var(--primary-light); cursor: pointer; }
+    tbody tr:hover { background: var(--primary-light); }
     .empty { padding: 2rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
   </style>
 </head>
@@ -78,9 +78,9 @@
 
 <main>
   <div class="toolbar">
-    <input type="text" id="siteSearch" placeholder="현장명, 소재지, 전화번호 검색" oninput="renderSites()" />
+    <input type="text" id="siteSearch" placeholder="현장명, 소재지, 전화번호, 식재년도 검색" oninput="renderSites()" />
     <span class="count-pill" id="siteCount">총 0건</span>
-    <button class="btn btn-primary" onclick="loadSites()">새로고침</button>
+    <button class="btn btn-primary" onclick="loadSitesFromSheet()">새로고침</button>
   </div>
 
   <div class="table-wrap">
@@ -97,14 +97,14 @@
         </tr>
       </thead>
       <tbody id="sitesTbody">
-        <tr><td colspan="7" class="empty">데이터를 불러오는 중입니다...</td></tr>
+        <tr><td colspan="7" class="empty">시트 데이터를 불러오는 중입니다...</td></tr>
       </tbody>
     </table>
   </div>
 </main>
 
 <script>
-  const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
+  const API_URL = "https://script.google.com/macros/s/AKfycbyQswVQ4AOK1faoItO3zPtaSBXKqJZY2WUVpP8vtN7YibyaaJfRnmg9tiy7XdC3JjL4/exec";
   const appPin = sessionStorage.getItem("tree_pin") || "";
   let allSites = [];
 
@@ -113,12 +113,35 @@
       location.href = "index.html";
       return;
     }
-    loadSites();
+    loadSitesFromSheet();
   });
 
-  async function loadSites() {
+  function normalizeSiteRow(raw) {
+    if (Array.isArray(raw)) {
+      return {
+        name: raw[0] || "",
+        address: raw[1] || "",
+        phone: raw[2] || "",
+        buildings: raw[3] || "",
+        households: raw[4] || "",
+        landscapeArea: raw[5] || "",
+        plantingYear: raw[6] || ""
+      };
+    }
+    return {
+      name: raw.name ?? raw["현장명"] ?? "",
+      address: raw.address ?? raw["소재지"] ?? "",
+      phone: raw.phone ?? raw["전화번호"] ?? "",
+      buildings: raw.buildings ?? raw["동수"] ?? "",
+      households: raw.households ?? raw["세대수"] ?? "",
+      landscapeArea: raw.landscapeArea ?? raw["조경면적"] ?? "",
+      plantingYear: raw.plantingYear ?? raw["식재년도"] ?? ""
+    };
+  }
+
+  async function loadSitesFromSheet() {
     const tbody = document.getElementById("sitesTbody");
-    tbody.innerHTML = `<tr><td colspan="7" class="empty">불러오는 중...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="empty">시트 데이터를 불러오는 중...</td></tr>`;
     try {
       const res = await fetch(`${API_URL}?pin=${encodeURIComponent(appPin)}`);
       const json = await res.json();
@@ -127,16 +150,16 @@
         return;
       }
 
-      if (Array.isArray(json.siteDetails) && json.siteDetails.length > 0) {
-        allSites = json.siteDetails;
-      } else {
-        allSites = (json.sites || []).map(name => ({
-          name, address: "", phone: "", buildings: "", households: "", landscapeArea: "", plantingYear: ""
-        }));
-      }
+      const sourceRows = Array.isArray(json.siteDetails) && json.siteDetails.length > 0
+        ? json.siteDetails
+        : Array.isArray(json.siteRows) && json.siteRows.length > 0
+          ? json.siteRows
+          : (json.sites || []).map(name => ({ name }));
+
+      allSites = sourceRows.map(normalizeSiteRow).filter(s => String(s.name || "").trim() !== "");
       renderSites();
     } catch {
-      tbody.innerHTML = `<tr><td colspan="7" class="empty">서버 연결에 실패했습니다.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">시트 조회에 실패했습니다.</td></tr>`;
     }
   }
 
@@ -144,7 +167,9 @@
     const q = document.getElementById("siteSearch").value.trim().toLowerCase();
     const filtered = allSites.filter(s => {
       if (!q) return true;
-      return `${s.name} ${s.address} ${s.phone} ${s.plantingYear}`.toLowerCase().includes(q);
+      return [
+        s.name, s.address, s.phone, s.buildings, s.households, s.landscapeArea, s.plantingYear
+      ].join(" ").toLowerCase().includes(q);
     });
 
     document.getElementById("siteCount").textContent = `총 ${filtered.length}건`;
@@ -173,7 +198,7 @@
   }
 
   function escapeHtml(str) {
-    return String(str || "").replace(/[&<>"']/g, m => ({
+    return String(str ?? "").replace(/[&<>"']/g, m => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[m]));
   }
