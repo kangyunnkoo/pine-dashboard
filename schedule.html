@@ -1546,10 +1546,12 @@
     calendar.removeAllEvents();
     filtered.forEach(item => {
       let end = item.endDate || "";
-      if (end && end >= item.startDate) {
-        const d = new Date(end + "T00:00:00");
+      if (end && item.startDate && end >= item.startDate) {
+        const d = new Date(`${end}T00:00:00`);
         d.setDate(d.getDate() + 1);
-        end = d.toISOString().slice(0, 10);
+        end = toDateStr(d);
+      } else {
+        end = "";
       }
       calendar.addEvent({
         id: item.id,
