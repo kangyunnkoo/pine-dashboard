@@ -88,10 +88,6 @@
       display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;
       font-size: 0.9rem; font-weight: 700; color: var(--primary);
     }
-    .notice-scope-badge {
-      font-size: 0.73rem; font-weight: 600; color: var(--muted);
-      background: #f3f4f6; padding: 0.15rem 0.5rem; border-radius: 999px;
-    }
     .notice-controls { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
     .notice-controls select {
       padding: 0.3rem 0.5rem; border: 1px solid var(--border); border-radius: 8px;
@@ -109,23 +105,11 @@
     .notice-card.kind-연차 { border-left-color: var(--blue); background: #f8fbff; }
     .notice-card.kind-공지 { border-left-color: var(--amber); background: #fffdf7; }
     .notice-card.kind-기타 { border-left-color: #6b7280; }
-    .notice-card-top {
-      display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;
-      margin-bottom: 0.22rem;
-    }
-    .notice-tag {
-      font-size: 0.7rem; font-weight: 700; padding: 0.08rem 0.42rem; border-radius: 999px;
-      background: var(--primary-light); color: var(--primary);
-    }
-    .notice-card.kind-연차 .notice-tag { background: var(--blue-bg); color: var(--blue); }
-    .notice-card.kind-공지 .notice-tag { background: var(--amber-bg); color: var(--amber); }
-    .notice-period { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
     .notice-card-title { font-size: 0.84rem; font-weight: 700; color: #111827; margin-bottom: 0.15rem; }
     .notice-card-body {
       font-size: 0.78rem; color: #374151; line-height: 1.35;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .notice-card-meta { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
     .notice-empty {
       grid-column: 1 / -1; text-align: center; color: var(--muted);
       font-size: 0.82rem; padding: 0.65rem; border: 1px dashed #d1d5db; border-radius: 8px;
@@ -386,8 +370,7 @@
     </div>
     <div class="header-actions">
       <button class="btn btn-white" onclick="openModal(null, getTodayStr())">+ 일정 등록</button>
-      <button class="btn btn-soft-white" onclick="openNoticeModal(null, '연차')">+ 연차 입력</button>
-      <button class="btn btn-soft-white" onclick="openNoticeModal(null, '공지')">+ 공지사항</button>
+      <button class="btn btn-soft-white" onclick="openNoticeModal(null, '공지')">+ 공지·연차</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="logout()">잠금</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSettingsModal()">설정</button>
     </div>
@@ -400,7 +383,6 @@
     <div class="notice-board-header">
       <div class="notice-board-title">
         <span>📌 공지사항 · 연차</span>
-        <span class="notice-scope-badge" id="noticeScopeLabel">기간 확인 중</span>
       </div>
       <div class="notice-controls">
         <select id="filterNoticeKind" onchange="renderNoticeBoard()">
@@ -409,12 +391,7 @@
           <option value="공지">공지</option>
           <option value="기타">기타</option>
         </select>
-        <label style="display:inline-flex; align-items:center; gap:0.25rem; font-size:0.78rem; color:var(--muted); cursor:pointer;">
-          <input type="checkbox" id="showAllNotices" onchange="renderNoticeBoard()" />
-          전체 보기
-        </label>
-        <button type="button" class="btn btn-sm btn-outline" onclick="openNoticeModal(null, '연차')">+ 연차</button>
-        <button type="button" class="btn btn-sm btn-outline" onclick="openNoticeModal(null, '공지')">+ 공지</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="openNoticeModal(null, '공지')" title="공지·연차 등록">+</button>
       </div>
     </div>
     <div class="notice-list" id="noticeList">
@@ -774,8 +751,6 @@
   let draftDisplayFields = { ...calendarSettings.displayFields, site: true };
   let currentViewType = "dayGridMonth";
   let currentAnchorDate = getTodayStr();
-  let currentVisibleStart = getTodayStr();
-  let currentVisibleEnd = getTodayStr();
   let allSchedules = [];
   let allNotices = [];
   let siteList = [];
@@ -827,19 +802,18 @@
 
   function getNoticeVisibleNotices() {
     const kindFilter = document.getElementById("filterNoticeKind").value;
-    const showAll = document.getElementById("showAllNotices").checked;
+    const today = getTodayStr();
 
     return allNotices
       .filter(n => n && n.title)
       .filter(n => !kindFilter || n.kind === kindFilter)
       .filter(n => {
-        if (showAll) return true;
         if (!n.active) return false;
         const s = n.startDate || n.endDate;
         const e = n.endDate || n.startDate;
         if (!s && !e) return true;
-        if (s && currentVisibleEnd && s > currentVisibleEnd) return false;
-        if (e && currentVisibleStart && e < currentVisibleStart) return false;
+        if (s && today < s) return false;
+        if (e && today > e) return false;
         return true;
       })
       .sort((a, b) => (a.startDate || "").localeCompare(b.startDate || "") || a.kind.localeCompare(b.kind, "ko"));
@@ -847,36 +821,18 @@
 
   function renderNoticeBoard() {
     const listEl = document.getElementById("noticeList");
-    const scopeEl = document.getElementById("noticeScopeLabel");
-    const showAll = document.getElementById("showAllNotices").checked;
-
-    scopeEl.textContent = showAll
-      ? "전체 등록 내역"
-      : `캘린더 기간 ${currentVisibleStart} ~ ${currentVisibleEnd} 기준`;
-
     const items = getNoticeVisibleNotices();
     if (!items.length) {
-      listEl.innerHTML = `<div class="notice-empty">현재 기간에 표시할 연차·공지사항이 없습니다.</div>`;
+      listEl.innerHTML = `<div class="notice-empty">오늘 게시 중인 연차·공지사항이 없습니다.</div>`;
       return;
     }
 
-    listEl.innerHTML = items.map(n => {
-      const period = n.startDate === n.endDate || !n.endDate
-        ? (n.startDate || "-")
-        : `${n.startDate} ~ ${n.endDate}`;
-      const inactiveTag = n.active ? "" : ` · <span style="color:var(--danger);">비활성</span>`;
-      return `
-        <div class="notice-card kind-${escapeHtml(n.kind)}" onclick="openNoticeModalById('${escapeJs(n.id)}')">
-          <div class="notice-card-top">
-            <span class="notice-tag">${escapeHtml(n.kind)}</span>
-            <span class="notice-period">${escapeHtml(period)}${inactiveTag}</span>
-          </div>
-          <div class="notice-card-title">${escapeHtml(n.title)}</div>
-          ${n.content ? `<div class="notice-card-body">${escapeHtml(n.content)}</div>` : ""}
-          <div class="notice-card-meta">작성자: ${escapeHtml(n.author || "-")}</div>
-        </div>
-      `;
-    }).join("");
+    listEl.innerHTML = items.map(n => `
+      <div class="notice-card kind-${escapeHtml(n.kind)}" onclick="openNoticeModalById('${escapeJs(n.id)}')">
+        <div class="notice-card-title">${escapeHtml(n.title)}</div>
+        ${n.content ? `<div class="notice-card-body">${escapeHtml(n.content)}</div>` : ""}
+      </div>
+    `).join("");
   }
 
   function populateNoticeAuthorSelect(selectedValue = "") {
@@ -907,7 +863,7 @@
     document.getElementById("noticeEditId").value = item ? item.id : "";
     document.getElementById("noticeModalTitle").textContent = item
       ? `${kind} 수정`
-      : (kind === "연차" ? "연차 등록" : kind === "공지" ? "공지사항 등록" : "기타 등록");
+      : "공지·연차 등록";
     document.getElementById("nKind").value = kind;
     populateNoticeAuthorSelect(item ? item.author : "");
     document.getElementById("nTitle").value = item ? item.title : "";
@@ -1389,10 +1345,8 @@
       datesSet: (arg) => {
         currentViewType = arg.view.type;
         currentAnchorDate = toDateStr(arg.view.currentStart);
-        currentVisibleStart = toDateStr(arg.start);
         const endExclusive = new Date(arg.end);
         endExclusive.setDate(endExclusive.getDate() - 1);
-        currentVisibleEnd = toDateStr(endExclusive);
 
         const titleEl = el.querySelector(".fc-toolbar-title");
         if (titleEl) {
@@ -1405,7 +1359,6 @@
             titleEl.textContent = `${formatDotDate(arg.start)}~${formatDotDate(endExclusive)}`;
           }
         }
-        renderNoticeBoard();
         requestAnimationFrame(applyWeekendColumnRatio);
         setTimeout(applyWeekendColumnRatio, 80);
       },
