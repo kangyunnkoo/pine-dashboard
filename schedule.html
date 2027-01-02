@@ -80,6 +80,8 @@
       padding: 0.75rem 0.85rem; margin-bottom: 0.7rem;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     }
+    .notice-board.collapsed .notice-board-header { margin-bottom: 0; }
+    .notice-board.collapsed .notice-list { display: none; }
     .notice-board-header {
       display: flex; justify-content: space-between; align-items: center;
       flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.55rem;
@@ -369,8 +371,6 @@
       </nav>
     </div>
     <div class="header-actions">
-      <button class="btn btn-white" onclick="openModal(null, getTodayStr())">+ 일정 등록</button>
-      <button class="btn btn-soft-white" onclick="openNoticeModal(null, '공지')">+ 공지·연차</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="logout()">잠금</button>
       <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);" onclick="openSettingsModal()">설정</button>
     </div>
@@ -379,7 +379,7 @@
 
 <main>
   <!-- 캘린더 위쪽 공지사항 / 연차 영역 (노션 미연동 · 공지사항_목록 시트 기준) -->
-  <section class="notice-board" aria-label="공지사항 및 연차">
+  <section class="notice-board" id="noticeBoard" aria-label="공지사항 및 연차">
     <div class="notice-board-header">
       <div class="notice-board-title">
         <span>📌 공지사항 · 연차</span>
@@ -392,6 +392,7 @@
           <option value="기타">기타</option>
         </select>
         <button type="button" class="btn btn-sm btn-outline" onclick="openNoticeModal(null, '공지')" title="공지·연차 등록">+</button>
+        <button type="button" class="btn btn-sm btn-outline" id="btnToggleNoticeBoard" onclick="toggleNoticeBoard()">숨기기</button>
       </div>
     </div>
     <div class="notice-list" id="noticeList">
@@ -651,6 +652,7 @@
   const API_URL = "https://script.google.com/macros/s/AKfycbxyYIQy5VCt4Ny42gA5ulEmSVTM5YWKO9dh9N1bNeWBYYE8vEk4zPZ6Wr7_jp5DZt56/exec";
   const LEGACY_SETTINGS_KEY = "tree_calendar_settings_v1";
   const SETTINGS_KEY = "tree_calendar_settings_v2";
+  const NOTICE_COLLAPSED_KEY = "tree_notice_board_collapsed";
 
   const FIELD_LABELS = {
     site: "현장명",
@@ -762,6 +764,7 @@
   let draftLinks = [];
 
   window.addEventListener("DOMContentLoaded", () => {
+    applyNoticeBoardCollapsed(localStorage.getItem(NOTICE_COLLAPSED_KEY) === "1");
     initCalendar();
     document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
       backdrop.addEventListener("click", (e) => {
@@ -770,6 +773,22 @@
     });
     if (appPin) loadData(appPin);
   });
+
+  function applyNoticeBoardCollapsed(collapsed) {
+    const board = document.getElementById("noticeBoard");
+    const btn = document.getElementById("btnToggleNoticeBoard");
+    if (!board || !btn) return;
+    board.classList.toggle("collapsed", Boolean(collapsed));
+    btn.textContent = collapsed ? "펼치기" : "숨기기";
+  }
+
+  function toggleNoticeBoard() {
+    const board = document.getElementById("noticeBoard");
+    if (!board) return;
+    const nextCollapsed = !board.classList.contains("collapsed");
+    localStorage.setItem(NOTICE_COLLAPSED_KEY, nextCollapsed ? "1" : "0");
+    applyNoticeBoardCollapsed(nextCollapsed);
+  }
 
   function normalizeNoticeKind(val) {
     const raw = String(val || "").trim();
@@ -899,16 +918,7 @@
     if (!startDate || !endDate) { alert("게시시작일과 게시종료일은 필수입니다."); return; }
     if (endDate < startDate) { alert("게시종료일은 게시시작일보다 빠를 수 없습니다."); return; }
 
-    const data = {
-      id,
-      kind,
-      title,
-      content,
-      author,
-      startDate,
-      endDate,
-      active
-    };
+    const data = { id, kind, title, content, author, startDate, endDate, active };
 
     setNoticeSaving(true);
     try {
