@@ -87,41 +87,20 @@
     #calendar { width: 100%; }
 
     /* 날짜 칸 왼쪽 상단 마우스오버 + 버튼 */
-    #calendar .fc-daygrid-day-frame {
-      position: relative;
-    }
+    #calendar .fc-daygrid-day-frame { position: relative; }
     .cell-add-btn {
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      z-index: 6;
-      width: 20px;
-      height: 20px;
-      padding: 0;
-      border: 1px solid var(--primary);
-      border-radius: 50%;
-      background: #fff;
-      color: var(--primary);
-      font-size: 15px;
-      font-weight: 700;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      opacity: 0;
-      pointer-events: none;
+      position: absolute; top: 3px; left: 3px; z-index: 6;
+      width: 20px; height: 20px; padding: 0;
+      border: 1px solid var(--primary); border-radius: 50%;
+      background: #fff; color: var(--primary);
+      font-size: 15px; font-weight: 700; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; opacity: 0; pointer-events: none;
       transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
     }
     #calendar .fc-daygrid-day-frame:hover .cell-add-btn,
-    .cell-add-btn:focus-visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .cell-add-btn:hover {
-      background: var(--primary);
-      color: #fff;
-    }
+    .cell-add-btn:focus-visible { opacity: 1; pointer-events: auto; }
+    .cell-add-btn:hover { background: var(--primary); color: #fff; }
 
     /* FullCalendar 6 주말 너비 조정 */
     #calendar .fc-scrollgrid-sync-table,
@@ -420,11 +399,20 @@
   <div class="modal">
     <h3>Admin · 업무구분 관리</h3>
     <p style="margin:0 0 0.7rem; color:var(--muted); font-size:0.82rem;">
-      비활성화(숨김)해도 기존 일정의 과거 이력은 유지됩니다.
+      중분류를 선택해야 노션 대상 DB로 분기 연동됩니다. 비활성화(숨김)해도 기존 일정의 과거 이력은 유지됩니다.
     </p>
-    <div style="display:flex; gap:0.5rem;">
-      <input type="text" id="newCategoryInput" placeholder="새 업무구분명 입력 (예: 토양개량)"
-             style="flex:1; padding:0.5rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <select id="newCategoryMid"
+              style="padding:0.5rem 0.6rem; border:1px solid var(--border); border-radius:8px; font-size:0.86rem;">
+        <option value="">중분류 선택</option>
+        <option value="예찰/진단">예찰/진단</option>
+        <option value="방제">방제</option>
+        <option value="처방전">처방전</option>
+        <option value="외과수술">외과수술</option>
+        <option value="나무주사">나무주사</option>
+      </select>
+      <input type="text" id="newCategoryInput" placeholder="새 업무구분명(소분류) 입력 (예: 토양개량)"
+             style="flex:1; min-width:160px; padding:0.5rem 0.7rem; border:1px solid var(--border); border-radius:8px;"
              onkeydown="if(event.key==='Enter') addCategory()" />
       <button class="btn btn-primary" onclick="addCategory()">추가</button>
     </div>
@@ -802,7 +790,6 @@
     }).join("");
   }
 
-  /* 설정 모달: 카드 항목 및 순서 제어 */
   function renderDisplayOrderEditor() {
     const container = document.getElementById("cfgDisplayOrderList");
     const order = normalizeFieldOrder(draftDisplayOrder);
@@ -1102,6 +1089,9 @@
             info.revert();
             return;
           }
+          if (json.notionWarning) {
+            alert("시트에는 이동되었으나 노션 동기화에 실패했습니다:\n" + json.notionWarning);
+          }
           await loadData(appPin);
         } catch (err) {
           alert("서버 연결 실패로 일정 이동이 취소되었습니다.");
@@ -1332,6 +1322,9 @@
         alert(json.error || "저장 실패");
         return;
       }
+      if (json.notionWarning) {
+        alert("시트에는 저장되었으나 노션 동기화에 실패했습니다:\n" + json.notionWarning);
+      }
       closeModal();
       await loadData(appPin);
     } catch (err) {
@@ -1357,6 +1350,9 @@
         alert(json.error || "취소 처리 실패");
         return;
       }
+      if (json.notionWarning) {
+        alert("시트에는 취소 반영되었으나 노션 동기화에 실패했습니다:\n" + json.notionWarning);
+      }
       closeModal();
       await loadData(appPin);
     } catch (err) {
@@ -1377,6 +1373,7 @@
       <div class="manage-item ${c.active === 'N' ? 'inactive' : ''}">
         <div>
           <strong>${escapeHtml(c.name)}</strong>
+          ${c.mid ? `<span style="margin-left:0.35rem; font-size:0.74rem; padding:0.1rem 0.4rem; border-radius:999px; background:var(--primary-light); color:var(--primary); font-weight:600;">${escapeHtml(c.mid)}</span>` : ""}
           <span style="margin-left:0.4rem; font-size:0.78rem; color:${c.active === 'Y' ? '#16a34a' : '#6b7280'};">
             ${c.active === 'Y' ? '사용중' : '숨김'}
           </span>
@@ -1390,15 +1387,27 @@
 
   async function addCategory() {
     const input = document.getElementById("newCategoryInput");
+    const midSel = document.getElementById("newCategoryMid");
     const name = input.value.trim();
+    const mid = midSel ? midSel.value.trim() : "";
     if (!name) return;
+    if (!mid) {
+      alert("노션 연동을 위해 중분류를 선택해 주세요.");
+      if (midSel) midSel.focus();
+      return;
+    }
     const res = await fetch(API_URL, {
       method: "POST",
-      body: JSON.stringify({ pin: appPin, action: "addCategory", data: { name } })
+      body: JSON.stringify({
+        pin: appPin,
+        action: "addCategory",
+        data: { name, mid, major: "병원팀" }
+      })
     });
     const json = await res.json();
     if (!json.ok) { alert(json.error || "추가 실패"); return; }
     input.value = "";
+    if (midSel) midSel.value = "";
     await loadData(appPin);
   }
 
