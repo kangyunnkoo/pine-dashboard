@@ -67,8 +67,6 @@
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.78rem; }
     .btn-primary { background: var(--primary); color: #fff; }
-    .btn-white { background: #fff; color: var(--primary); }
-    .btn-soft-white { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.45); }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
     .btn-danger { background: var(--danger); color: #fff; }
 
@@ -233,6 +231,7 @@
     }
     .modal h3 { margin: 0 0 0.9rem; color: var(--primary); font-size: 1.05rem; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+    .form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; }
     .form-group { margin-bottom: 0.65rem; }
     .form-group label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; }
     .form-group input, .form-group select, .form-group textarea {
@@ -342,7 +341,7 @@
       .fc-event-card { padding: 2px 3px; }
       .fc-event-line { font-size: 0.64rem; }
       .fc-event-line.field-site { font-size: 0.68rem; }
-      .form-row, .link-editor-fields { grid-template-columns: 1fr; gap: 0.45rem; }
+      .form-row, .form-row-3, .link-editor-fields { grid-template-columns: 1fr; gap: 0.45rem; }
       .cell-add-btn { width: 18px; height: 18px; font-size: 13px; }
     }
   </style>
@@ -578,14 +577,18 @@
       <input type="text" id="fSite" list="siteDatalist" placeholder="현장명을 입력하거나 목록에서 선택하세요" autocomplete="off" />
       <datalist id="siteDatalist"></datalist>
     </div>
-    <div class="form-row">
+    <div class="form-row-3">
       <div class="form-group">
         <label>시작일 *</label>
-        <input type="date" id="fStartDate" />
+        <input type="date" id="fStartDate" onchange="syncSortOrderOnDateChange()" />
       </div>
       <div class="form-group">
         <label>종료일 (선택)</label>
         <input type="date" id="fEndDate" />
+      </div>
+      <div class="form-group">
+        <label>작업순서</label>
+        <input type="number" id="fSortOrder" min="1" step="1" placeholder="자동 부여" />
       </div>
     </div>
     <div class="form-group">
@@ -790,6 +793,40 @@
     applyNoticeBoardCollapsed(nextCollapsed);
   }
 
+  function getNextSortOrderForDate(dateStr, excludeId = "") {
+    if (!dateStr) return 1;
+    const sameDay = allSchedules.filter(s => s.startDate === dateStr && s.id !== excludeId);
+    if (!sameDay.length) return 1;
+    const maxOrder = sameDay.reduce((max, item, idx) => {
+      const val = Number(item.sortOrder);
+      const effective = Number.isFinite(val) && val > 0 ? val : idx + 1;
+      return Math.max(max, effective);
+    }, 0);
+    return maxOrder + 1;
+  }
+
+  function syncSortOrderOnDateChange() {
+    const editId = document.getElementById("editId").value;
+    if (editId) return; // 기존 일정 수정 시에는 입력한 작업순서 유지
+    const startDate = document.getElementById("fStartDate").value;
+    document.getElementById("fSortOrder").value = getNextSortOrderForDate(startDate);
+  }
+
+  function compareScheduleOrder(a, b) {
+    const aDate = a.startDate || "";
+    const bDate = b.startDate || "";
+    if (aDate !== bDate) return aDate.localeCompare(bDate);
+
+    const aOrder = Number(a.sortOrder);
+    const bOrder = Number(b.sortOrder);
+    const hasA = Number.isFinite(aOrder) && aOrder > 0;
+    const hasB = Number.isFinite(bOrder) && bOrder > 0;
+    if (hasA && hasB && aOrder !== bOrder) return aOrder - bOrder;
+    if (hasA !== hasB) return hasA ? -1 : 1;
+
+    return (a.__rowIdx ?? 0) - (b.__rowIdx ?? 0);
+  }
+
   function normalizeNoticeKind(val) {
     const raw = String(val || "").trim();
     if (raw === "연차" || raw === "공지" || raw === "기타") return raw;
@@ -880,9 +917,7 @@
     const today = getTodayStr();
     const kind = item ? normalizeNoticeKind(item.kind) : normalizeNoticeKind(presetKind);
     document.getElementById("noticeEditId").value = item ? item.id : "";
-    document.getElementById("noticeModalTitle").textContent = item
-      ? `${kind} 수정`
-      : "공지·연차 등록";
+    document.getElementById("noticeModalTitle").textContent = item ? `${kind} 수정` : "공지·연차 등록";
     document.getElementById("nKind").value = kind;
     populateNoticeAuthorSelect(item ? item.author : "");
     document.getElementById("nTitle").value = item ? item.title : "";
@@ -1319,6 +1354,7 @@
       initialView: currentViewType,
       initialDate: currentAnchorDate,
       weekends: !calendarSettings.hideWeekends,
+      eventOrder: "sortOrder,start,allDay,title",
       editable: true,
       eventStartEditable: true,
       eventDurationEditable: false,
@@ -1394,6 +1430,7 @@
         const links = extractScheduleLinks(item);
         const data = {
           id: item.id,
+          sortOrder: Number(item.sortOrder) || 1,
           category: item.category,
           status: item.status,
           site: item.site,
@@ -1479,7 +1516,7 @@
         document.getElementById("loginError").textContent = json.error || "접속 실패";
         return false;
       }
-      allSchedules = json.schedules || [];
+      allSchedules = (json.schedules || []).map((item, idx) => ({ ...item, __rowIdx: idx }));
       const rawNotices = Array.isArray(json.announcements)
         ? json.announcements
         : (Array.isArray(json.notices) ? json.notices : []);
@@ -1552,9 +1589,10 @@
   }
 
   function renderCalendar() {
-    const filtered = getFilteredSchedules();
+    const filtered = getFilteredSchedules().slice().sort(compareScheduleOrder);
     calendar.removeAllEvents();
-    filtered.forEach(item => {
+    filtered.forEach((item, idx) => {
+      const effectiveOrder = Number(item.sortOrder) > 0 ? Number(item.sortOrder) : idx + 1;
       let end = item.endDate || "";
       if (end && item.startDate && end >= item.startDate) {
         const d = new Date(`${end}T00:00:00`);
@@ -1569,7 +1607,10 @@
         start: item.startDate,
         end: end || undefined,
         allDay: true,
-        extendedProps: { rawItem: item }
+        extendedProps: {
+          rawItem: item,
+          sortOrder: effectiveOrder
+        }
       });
     });
     applyWeekendColumnRatio();
@@ -1595,8 +1636,12 @@
     populateCategoryDatalist(item ? item.category : "");
     document.getElementById("fStatus").value = item ? item.status : "접수";
     document.getElementById("fSite").value = item ? item.site : "";
-    document.getElementById("fStartDate").value = item ? item.startDate : presetDate;
+    const targetDate = item ? item.startDate : presetDate;
+    document.getElementById("fStartDate").value = targetDate;
     document.getElementById("fEndDate").value = item ? item.endDate : "";
+    document.getElementById("fSortOrder").value = item
+      ? (Number(item.sortOrder) || 1)
+      : getNextSortOrderForDate(targetDate);
     document.getElementById("fMemo").value = item ? item.memo : "";
     document.getElementById("fEquipment").value = item ? item.equipment : "";
 
@@ -1624,6 +1669,7 @@
     const site = document.getElementById("fSite").value.trim();
     const startDate = document.getElementById("fStartDate").value;
     const endDate = document.getElementById("fEndDate").value;
+    const sortOrder = Math.max(1, Number(document.getElementById("fSortOrder").value) || 1);
 
     const existingItem = id ? allSchedules.find(s => s.id === id) : null;
     const allowedCategories = new Set(activeCategories);
@@ -1639,6 +1685,7 @@
     const doctors = Array.from(document.querySelectorAll(".doc-check:checked")).map(cb => cb.value).join(", ");
     const data = {
       id,
+      sortOrder,
       category,
       status: document.getElementById("fStatus").value,
       site, startDate, endDate, doctors,
